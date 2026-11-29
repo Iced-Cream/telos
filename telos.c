@@ -21,7 +21,17 @@ extern char core_desc[];
 void dl_flush(void);
 extern void core_param_install(void) __attribute__((weak));   /* core-dn1 5.4; 0 on older cores */
 
-#if defined(TELOS_DN2)
+#if defined(TELOS_MODELS)
+/* The Models: the scratch is 1.5 MB below core's area, used only during the link, at ev_fs_ready, before any
+ * mod runs. On the Model:Cycles it is in the bulk area (elekloader's devices/model_cycles.py: the OS never
+ * writes it; a mod clears what it reads); on the Model:Samples in DDR above the sample pool's 4 MB buffer
+ * (0x46800000) and below core's area, which no OS instruction names. */
+#define STAGING      ((u8 *)0x47000000)
+#define STAGING_SIZE 0x80000u            /* 512 KB: the largest file one boot reads */
+#define HEAP         ((u8 *)0x47080000)
+#define HEAP_SIZE    0x100000u           /* 1 MB: the linker's pools and records */
+#define CRASH_TICKS  300                 /* ev_tick: about 30 times a second, as on the Digitakt (unmeasured) */
+#elif defined(TELOS_DN2)
 /* The Digitone II: RAM no OS instruction names, above its DMA buffers and below core's area (elekloader's
  * devices/digitone_mk2.py: a canary over 0x46710000-0x48000000 held in digikit's emulator). Used only
  * during the link, at ev_card_ready, before any mod runs. */
@@ -209,7 +219,12 @@ int dl_site_ok(u32 addr, u32 len) { return addr >= IMAGE_LO && addr + len <= (u3
  * core's stock copy at 0x44200000 are only used during the link, before any mod runs. */
 int dl_region_ok(u32 lo, u32 hi)
 {
-#if defined(TELOS_DN2)
+#if defined(TELOS_MC)
+    return (lo >= 0x42800000u && hi <= 0x47E00000u)       /* bulk */
+        || (lo >= 0x47E00000u && hi <= 0x47E40000u);      /* ddr: core's 256 KB */
+#elif defined(TELOS_MS)
+    return lo >= 0x47E00000u && hi <= 0x47E40000u;          /* ddr: core's 256 KB (no bulk area) */
+#elif defined(TELOS_DN2)
     return lo >= 0x47F00000u && hi <= 0x47F40000u;          /* ddr: core's 256 KB */
 #elif defined(TELOS_DT2)
     return (lo >= 0x47E7B000u && hi <= 0x47F00000u)       /* ddr-low */
@@ -225,7 +240,7 @@ int dl_region_ok(u32 lo, u32 hi)
 /* Stock bytes: core-dn1 5.4 copies the OS image before the OS runs (core_stock_info: where, bytes, from
  * 0x40000400); the OS changes some of its data before the join, so the copy is read where it covers. On
  * an older core, RAM as it is at the join. The descriptor's shadow goes over either (dlink.c). */
-#ifdef TELOS_MK2                         /* core-dt2 and core-dn2 keep no copy of the OS */
+#if defined(TELOS_MK2) || defined(TELOS_MODELS)   /* core-dt2, core-dn2, core-mc and core-ms keep no copy of the OS */
 void dl_stock_read(u8 *dst, u32 a, u32 n)
 {
     dl_memcpy(dst, (const void *)a, n);

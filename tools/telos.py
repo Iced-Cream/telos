@@ -48,10 +48,10 @@ HEAD = struct.Struct('>4sHHIIII8x')
 
 # The store's place on each device TELOS runs on: 2 MB of the Digitone mk1's eMMC that no stock code
 # reaches (README, "The store"). telos.h's TS_SECTOR and TS_SECTORS are the same.
-# The Digitakt mk1's and Digitakt II's are a file on the +Drive (/telos/store, digitakt/store.c): over
-# USB only.
+# The Digitakt mk1's, Digitakt II's, Model:Cycles' and Model:Samples' are a file on the +Drive
+# (/telos/store, digitakt/store.c): over USB only.
 STORE = {'digitone-mk1': (0x380000, 0x1000), 'digitakt-mk1': (None, 0x1000), 'digitakt-mk2': (None, 0x1000),
-         'digitone-mk2': (0x7FE000, 0x1000)}
+         'digitone-mk2': (0x7FE000, 0x1000), 'model-cycles': (None, 0x1000), 'model-samples': (None, 0x1000)}
 
 
 class _Dev:
@@ -282,7 +282,7 @@ def ot_main(args):
 
 HDR = bytes((0xF0, 0x7D, 0x54, 0x4C))
 C_INFO, C_ENTRY, C_BEGIN, C_DATA, C_END, C_SET, C_DELETE, C_RESTART, C_ABORT, C_FORMAT = range(1, 11)
-CHUNK = 512
+CHUNK = int(os.environ.get('TELOS_CHUNK', '512'))   # bytes a DATA carries (the unit takes up to 512)
 STATUS = {1: 'busy', 2: 'a message it could not read', 3: 'no store yet (format it first)',
           4: 'a file of that name is in the store', 5: 'the store holds %d mods at most' % MAX,
           6: 'no free run of sectors holds it', 7: 'out of order', 8: 'the CRC read back does not match',
@@ -318,9 +318,11 @@ class Unit:
     (one whole SysEx message), as elekloader.datarpc's. The unit answers each request once its UI task
     has carried it out (about a tick), so one request at a time."""
 
-    def __init__(self, port, timeout=5.0, device_key='digitone-mk1'):
-        self.port, self.timeout, self.seq = port, timeout, 0
+    def __init__(self, port, timeout=None, device_key='digitone-mk1'):
         self.dev, (self.first, self.sectors) = store_of(device_key)
+        if timeout is None:                      # a reply waits for the store's write: on the file stores a
+            timeout = float(os.environ.get('TELOS_TIMEOUT', '30' if self.first is None else '5'))   # 16 KB block
+        self.port, self.timeout, self.seq = port, timeout, 0
 
     def call(self, cmd, body=b''):
         for _ in range(100):                     # BUSY: the last request is still being carried out

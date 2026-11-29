@@ -19,7 +19,9 @@
 
 #define ROWS_SHOWN  5                    /* rows under the title bar, 10 pixels each */
 
-#ifdef TELOS_MK2                         /* the II's text call takes flags, not a length: 0, plain */
+#if defined(TELOS_MODELS)                /* flags, not a length; the glyphs are 9 rows, 2 more than the Digitakt's */
+#define TEXTF(bmp, font, x, y, maxlen, ...) fw_textf(bmp, font, x, (y) - 2, 0, __VA_ARGS__)
+#elif defined(TELOS_MK2)                 /* the II's text call takes flags, not a length: 0, plain */
 #define TEXTF(bmp, font, x, y, maxlen, ...) fw_textf(bmp, font, x, y, 0, __VA_ARGS__)
 #else
 typedef int32_t (*text_fn)(void *bmp, const void *font, int32_t x, int32_t y, int32_t maxlen, const char *fmt, ...);
@@ -111,6 +113,14 @@ int telos_key(void *brain, void *ev)
     (void)brain;
     telos_lastkey = key << 8 | (fl & 0xFF);
     if (!open) {
+#ifdef TELOS_MODELS
+        /* The Models have no SETTINGS row for it: FUNCTION + SETTINGS opens the page. */
+        if (key == KEY_SETTINGS && (fl & 1) && fw_key_held(FW_KEY_FUNC)) {
+            telos_page_open();
+            eat = KEY_SETTINGS;
+            return 1;
+        }
+#endif
         if (eat && key == eat) {         /* NO's release: SETTINGS would close on it */
             if (!(fl & 1))
                 eat = 0;
@@ -227,6 +237,20 @@ void telos_page_tick(void *ctrl)
  * firmware's constructor 0x400dc59a (1.43) builds it: +0 vtable, +4 height, +8 width, +12 words a row,
  * +16 the pixels, +20 the mask (one word a row, bit 31 the left pixel), +24 a byte 0. The vtable is
  * ICON_VTABLE (mod.json's defsym, 1.44's in its port). */
+#ifdef TELOS_MODELS
+/* The Models' text call takes a font object, which the firmware makes from glyphs: made once, kept. */
+void *telos_font(void)
+{
+    static uint32_t font[2];
+    static uint8_t made;
+    if (!made) {
+        fw_font_make(font, fw_font_small);
+        made = 1;
+    }
+    return font;
+}
+#endif
+
 #ifndef TELOS_DT1
 extern const char ICON_VTABLE[];
 static const uint32_t gear_px[9] = {0x14000000, 0x5D000000, 0x3E000000, 0xE3800000, 0x63000000,

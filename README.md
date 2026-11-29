@@ -18,7 +18,8 @@ firmware, and is meant for every device elekloader supports.
 | Digitone II (OS 1.12) | 0.3 | runs in ElekLabs digikit's emulator; [digitone2/README.md](digitone2/README.md) |
 | Analog Four MKII (OS 1.56) | 0.3 | built against stock 1.56 only; the A4 Drive Loader under TELOS's name, in [`a4mk2/`](a4mk2/README.md) |
 | Analog Rytm MKII (OS 1.74) | 0.1 | built against stock 1.74 only; the Rytm Drive Loader under TELOS's name, in [`ar2/`](ar2/README.md) |
-| Analog Rytm MKI, Analog Four MKI, Model:Cycles, Model:Samples | | planned |
+| Model:Cycles, Model:Samples (OS 1.13) | 0.3 | runs in digiemu's emulator only; needs elekloader core-mc / core-ms 0.4 or newer; [models/README.md](models/README.md) |
+| Analog Rytm MKI, Analog Four MKI | | planned |
 
 The rest of this page is the Digitone mk1's: OS 1.43 and 1.44, on elekloader's core-dn1 5.0 or newer.
 Version 0.2 has run on a Digitone mk1 with OS 1.44: three mods sent over USB (19 KB in 0.6 s),
