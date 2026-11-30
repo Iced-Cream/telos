@@ -19,6 +19,7 @@
   "../vendor/drive-loader/json.c",
   "../projset.c"
  ],
+ "exports": [],
  "cflags": [
   "-Os",
   "-fno-ipa-sra",

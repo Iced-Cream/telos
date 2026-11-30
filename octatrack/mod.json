@@ -16,6 +16,7 @@
   "../vendor/drive-loader/dlink.c",
   "../vendor/drive-loader/json.c"
  ],
+ "exports": [],
  "cflags": [
   "-DDL_SITES",
   "-DDL_EARLY",
