@@ -48,3 +48,9 @@ row_change:
 telos_row:  .long   row_label, row_select, telos_row_draw, row_change
 str_label:  .asciz  "MODS (TELOS)"
         .balign 4
+
+| the build descriptor's flags bit 3 (F_STD_MAP): the boot linker maps a std1 mod's subscriptions
+| through the core's std map, which the descriptor then carries as claims of kind 3
+| (vendor/drive-loader/dlink.c, std_table)
+        .globl  drive_std_map
+        .set    drive_std_map, 1

@@ -10,5 +10,12 @@ bulk regions (`DL_REGIONS`), each behind its flag; TELOS builds with both.
 TELOS links the same `.elemod` files against the build descriptor `core_desc`, and supplies what the
 linker asks of its host (`telos.c`: memory, `dl_read_file`, and for sites the stock bytes and the commit).
 
+Standard events (std1): `dlink.c` and `dl.h` also carry elekloader 092c90f's std1 mapping (core-ar2
+0.17, #413), and only that: the top-level `"events"`, a contribution's `"std": true` sent through the
+core's std map (the descriptor's claims of kind 3, `std_table`), and `DL_R_STD` (31) for an event the
+core does not map. `row.s` exports `drive_std_map`, so the build descriptor carries the map. Without
+it, a std1 mod's subscriptions were read as native table names (refused 15 when one has no native
+table of that name, linked to the native table when one has).
+
 To update them, copy the four files from a newer elekloader and note its commit here. A change TELOS
 needs in them belongs in elekloader first.

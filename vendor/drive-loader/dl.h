@@ -64,6 +64,7 @@ enum {
                                           * claims (detail: the other's name) */
     DL_R_OUTSIDE = 28,                   /* a region is not inside one of the device's free areas, as a
                                           * flashed mod's must be (detail: its start) */
+    DL_R_STD = 31,                       /* subscribes to a standard event the core does not map (detail: it) */
 };
 
 /* Why nothing was linked (dl_skip_reason). */
