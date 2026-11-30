@@ -13,6 +13,7 @@
   "../../page.c",
   "../../upload.c",
   "../../flush.s",
+  "../std.s",
   "../../digitakt/store.c",
   "../../vendor/drive-loader/dlink.c",
   "../../vendor/drive-loader/json.c",
