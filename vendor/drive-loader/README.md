@@ -17,5 +17,8 @@ core does not map. `row.s` exports `drive_std_map`, so the build descriptor carr
 it, a std1 mod's subscriptions were read as native table names (refused 15 when one has no native
 table of that name, linked to the native table when one has).
 
+Regions: `dlink.c` also refuses (28) a region that overlaps the +Drive area (`area_lo` to `area_hi`), beside
+`dl_region_ok`; elekloader's copy does not have this line yet.
+
 To update them, copy the four files from a newer elekloader and note its commit here. A change TELOS
 needs in them belongs in elekloader first.

@@ -1048,7 +1048,8 @@ static int scan(struct dmod *m, const u8 *buf, u32 len, const char **what)
                     }
                     if ((u32)hi <= (u32)lo)
                         return DL_R_FORMAT;
-                    if (!dl_region_ok((u32)lo, (u32)hi)) {   /* the host's rule: a free area */
+                    if (!dl_region_ok((u32)lo, (u32)hi)          /* the host's rule: a free area */
+                        || ((u32)lo < L.area_hi && L.area_lo < (u32)hi)) {   /* never the +Drive area */
                         *what = hex_of((u32)lo);
                         return DL_R_OUTSIDE;
                     }
