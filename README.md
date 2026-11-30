@@ -32,14 +32,14 @@ restarted into, run, and switched off and on again from the unit.
    with an older one, the build has no room for them and every mod shows `E17`.
 2. **Flash it**, as any OS update. Back up your projects first; the stock OS file puts the unit back.
 3. **Send mods** with the unit on USB (close Elektron Transfer and Overbridge first: they hold the
-   port), with elekloader importable (`PYTHONPATH=<elekloader checkout>`):
+   port), with the sender ([Install the sender](#install-the-sender)):
 
    ```bash
-   python tools/telos.py unit add MOD.elemod ...
+   telos unit add MOD.elemod ...
    ```
 
    ```bash
-   python tools/telos.py unit restart
+   telos unit restart
    ```
 
    They load after the restart. `add` formats the store the first time and replaces a file of the
@@ -48,6 +48,18 @@ restarted into, run, and switched off and on again from the unit.
    (default `Digitone`). The files go as published: the unit links them against its own OS. The
    same commands with a card image in place of `unit` (an emulator's `plusdrive.img`) write the
    store into the image.
+
+### Install the sender
+
+The sender is `tools/telos.py`, one file that needs no elekloader. Any of these:
+
+- **pip** (Python 3.8 or newer): `pip install git+https://github.com/elekloader/telos` gives the
+  `telos` command. On Windows it installs nothing else (it talks to the Windows MIDI API itself). On
+  macOS and Linux it also installs mido and python-rtmidi; where python-rtmidi has no wheel for your
+  Python, pip builds it, which needs a C++ compiler and the Python and ALSA headers.
+- **The file**: `python telos.py unit ...`, with the same packages as pip's on macOS and Linux.
+- **A Windows exe** (no Python on the computer that runs it), built with PyInstaller:
+  `pyinstaller --onefile --name telos tools/telos.py` makes `dist/telos.exe`.
 
 ## On the unit
 
@@ -63,7 +75,7 @@ links the new set; NO goes back to SETTINGS. PLAY, STOP and TEMPO stay the Digit
 | `+ON` | on from the next boot |
 | `OFF` | off |
 | `-OFF` | off from the next boot, running until then |
-| `E<n>` | on, but the boot refused it: n is the refusal code (elekloader's docs/FORMAT.md, "+Drive refusal codes") |
+| `E<n>` | on, but the boot refused it: n is the refusal code (elekloader's docs/FORMAT.md, "+Drive refusal codes"). `E15`: the mod adds to a table or event the flashed build does not have: flash the companion mod that adds it (or a newer core) with TELOS |
 
 **A mod that crashes.** A boot that links mods sets a crash guard in the store, and 10 s of ticks later
 clears it. A crash before then restarts the unit at once, and a boot that finds the guard links nothing
@@ -141,7 +153,7 @@ python -m elekloader.sdk.build . --stock Digitone_and_Digitone_Keys_OS1.44.syx -
 python tests/test_telos.py
 ```
 
-The tests need no firmware: they check the store's layout against `telos.h` and run `tools/telos.py`
+The tests need no firmware and no elekloader: they check the store's layout against `telos.h` and run `tools/telos.py`
 against a fake unit. In digiemu's emulator (over its DIN MIDI) a fresh unit took three mods in 1.9
 emulated seconds on 1.43 and 1.44, and the next boot loaded them; digiemu's UI task stops after any
 MIDI input, so the emulator can't show the page after a transfer, nor RESTART.

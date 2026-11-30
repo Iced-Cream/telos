@@ -15,8 +15,10 @@ last start's status.txt).
 
     python tools/telos.py E:/ list | add MOD.elemod ... [--off] | on NAME | off NAME | remove NAME | clear
 
-It needs elekloader importable (a checkout on PYTHONPATH, or installed) for its MIDI ports and SysEx
-packing.
+It stands alone: Python 3.8 or newer, and for `unit` on macOS and Linux mido and python-rtmidi
+(`pip install mido python-rtmidi`; on Windows it talks to winmm itself, through ctypes). The few
+helpers it took from elekloader are copied in below (the SysEx packing and the MIDI ports); with
+elekloader importable, its ModError is the one raised, so elekloader's tools can catch it.
 
 The store is STORE (first sector, sectors): two directory copies of
 4096 bytes (sectors +0 and +8), the crash guard's sector (+16) and the files from sector +32, each
@@ -34,7 +36,11 @@ import sys
 import time
 import zlib
 
-from elekloader.elemod import ModError
+try:                                    # elekloader's, when it is importable: one error class for both
+    from elekloader.elemod import ModError
+except ImportError:
+    class ModError(ValueError):         # elekloader/elemod.py's
+        pass
 
 SECTOR = 512
 DIR_BYTES = 4096
@@ -278,6 +284,206 @@ def ot_main(args):
     return 0
 
 
+# ---- copied from elekloader (GPL-2.0-or-later, as this file): elekloader/datarpc.py's pack7, unpack7,
+# open_port and MidoPort, and elekloader/winmm.py's WinmmPort, from elekloader main 848868c. Changes:
+# the port's name is the caller's (no default); MidoPort's messages name telos, a missing python-rtmidi
+# is a ModError too, and it has close(); winmm.py's module-level ctypes types live in WinmmPort (ctypes
+# loads only for a port). ---------------------------------------------------------------------------
+
+def pack7(data):
+    """Bytes -> Elektron's 7-bit groups."""
+    out = bytearray()
+    for i in range(0, len(data), 7):
+        g = data[i:i + 7]
+        hi = 0
+        for k, b in enumerate(g):
+            if b & 0x80:
+                hi |= 0x40 >> k
+        out.append(hi)
+        out += bytes(b & 0x7F for b in g)
+    return bytes(out)
+
+
+def unpack7(data):
+    """Elektron's 7-bit groups -> bytes."""
+    out = bytearray()
+    for i in range(0, len(data), 8):
+        hi, g = data[i], data[i + 1:i + 8]
+        out += bytes(b | (0x80 if hi & (0x40 >> k) else 0) for k, b in enumerate(g))
+    return bytes(out)
+
+
+def open_port(name):
+    """A unit's USB MIDI ports: winmm's own on Windows (python-rtmidi drops SysEx over 1 KB there),
+    mido elsewhere."""
+    if sys.platform == 'win32':
+        return WinmmPort(name)
+    return MidoPort(name)
+
+
+class MidoPort:
+    """A unit's USB MIDI ports through mido (pip install mido python-rtmidi). Not on Windows:
+    open_port."""
+
+    def __init__(self, name):
+        try:
+            import mido
+            ins, outs = mido.get_input_names(), mido.get_output_names()     # loads python-rtmidi
+        except ImportError:
+            raise ModError('telos unit needs mido and python-rtmidi: pip install mido python-rtmidi')
+        i = next((n for n in ins if name.lower() in n.lower()), None)
+        o = next((n for n in outs if name.lower() in n.lower()), None)
+        if not i or not o:
+            raise ModError('no MIDI port named like %r (inputs: %s)' % (name, ', '.join(ins) or 'none'))
+        self.i, self.o = mido.open_input(i), mido.open_output(o)
+        self.mido = mido
+
+    def send(self, raw):
+        self.o.send(self.mido.Message('sysex', data=bytes(raw[1:-1])))
+
+    def receive(self, timeout):
+        end = time.monotonic() + timeout
+        while time.monotonic() < end:
+            m = self.i.poll()
+            if m is None:
+                time.sleep(0.002)
+                continue
+            if m.type == 'sysex':
+                return bytes((0xF0,)) + bytes(m.data) + bytes((0xF7,))
+        return None
+
+    def close(self):
+        self.i.close()
+        self.o.close()
+
+
+class WinmmPort:
+    """A unit's USB MIDI ports through the Windows MIDI API (winmm, through ctypes: no packages).
+    python-rtmidi gives winmm four SysEx buffers of 1 KB, and a longer message does not arrive; this
+    port gives it sixteen of 64 KB and joins a message that spans buffers. send(bytes) and
+    receive(timeout) -> one whole SysEx message (F0 to F7) or None."""
+
+    NBUF, SIZE, DONE = 16, 65536, 0x1
+
+    def __init__(self, name):
+        import collections
+        import ctypes
+        from ctypes import wintypes
+        self.ct, self.wt = ctypes, wintypes
+
+        class MIDIHDR(ctypes.Structure):
+            pass
+        MIDIHDR._fields_ = [('lpData', ctypes.c_void_p), ('dwBufferLength', wintypes.DWORD),
+                            ('dwBytesRecorded', wintypes.DWORD), ('dwUser', ctypes.c_void_p),
+                            ('dwFlags', wintypes.DWORD), ('lpNext', ctypes.POINTER(MIDIHDR)),
+                            ('reserved', ctypes.c_void_p), ('dwOffset', wintypes.DWORD),
+                            ('dwReserved', ctypes.c_void_p * 8)]
+
+        class InCaps(ctypes.Structure):
+            _fields_ = [('wMid', wintypes.WORD), ('wPid', wintypes.WORD), ('vDriverVersion', wintypes.UINT),
+                        ('szPname', wintypes.WCHAR * 32), ('dwSupport', wintypes.DWORD)]
+
+        class OutCaps(ctypes.Structure):
+            _fields_ = [('wMid', wintypes.WORD), ('wPid', wintypes.WORD), ('vDriverVersion', wintypes.UINT),
+                        ('szPname', wintypes.WCHAR * 32), ('wTechnology', wintypes.WORD),
+                        ('wVoices', wintypes.WORD), ('wNotes', wintypes.WORD), ('wChannelMask', wintypes.WORD),
+                        ('dwSupport', wintypes.DWORD)]
+        self.HDR = MIDIHDR
+        self.hin, self.hout, self.bufs = wintypes.HANDLE(), wintypes.HANDLE(), collections.deque()
+        self.mm = mm = ctypes.WinDLL('winmm')
+
+        def names(count, caps_fn, caps):
+            out = []
+            for k in range(getattr(mm, count)()):
+                c = caps()
+                getattr(mm, caps_fn)(k, ctypes.byref(c), ctypes.sizeof(c))
+                out.append(c.szPname)
+            return out
+        ins = names('midiInGetNumDevs', 'midiInGetDevCapsW', InCaps)
+        outs = names('midiOutGetNumDevs', 'midiOutGetDevCapsW', OutCaps)
+        want = name.lower()
+        i = next((k for k, n in enumerate(ins) if want in n.lower()), None)
+        o = next((k for k, n in enumerate(outs) if want in n.lower()), None)
+        if i is None or o is None:
+            raise OSError('no MIDI port named like %r (inputs: %s)' % (name, ', '.join(ins) or 'none'))
+        self.pending, self.msgs = bytearray(), collections.deque()      # bufs: in the order winmm fills them
+        if mm.midiInOpen(ctypes.byref(self.hin), i, 0, 0, 0):          # CALLBACK_NULL
+            raise OSError('could not open MIDI input %r (is another program using it?)' % ins[i])
+        try:
+            if mm.midiOutOpen(ctypes.byref(self.hout), o, 0, 0, 0):
+                raise OSError('could not open MIDI output %r' % outs[o])
+            for _ in range(self.NBUF):
+                mem = ctypes.create_string_buffer(self.SIZE)
+                h = MIDIHDR(lpData=ctypes.cast(mem, ctypes.c_void_p), dwBufferLength=self.SIZE)
+                mm.midiInPrepareHeader(self.hin, ctypes.byref(h), ctypes.sizeof(h))
+                mm.midiInAddBuffer(self.hin, ctypes.byref(h), ctypes.sizeof(h))
+                self.bufs.append((h, mem))
+            mm.midiInStart(self.hin)
+        except BaseException:
+            self.close()
+            raise
+        time.sleep(0.1)     # a message sent within ~50 ms of the start can be lost (loopMIDI, measured)
+
+    def send(self, raw):
+        ct = self.ct
+        mem = ct.create_string_buffer(bytes(raw), len(raw))
+        h = self.HDR(lpData=ct.cast(mem, ct.c_void_p), dwBufferLength=len(raw))
+        self.mm.midiOutPrepareHeader(self.hout, ct.byref(h), ct.sizeof(h))
+        try:
+            if self.mm.midiOutLongMsg(self.hout, ct.byref(h), ct.sizeof(h)):
+                raise OSError('could not send to the MIDI port')
+            end = time.monotonic() + 5
+            while not h.dwFlags & self.DONE:
+                if time.monotonic() > end:
+                    raise OSError('the MIDI port did not take a message in 5 s')
+                time.sleep(0.001)
+        finally:
+            self.mm.midiOutUnprepareHeader(self.hout, ct.byref(h), ct.sizeof(h))
+
+    def _drain(self):
+        ct = self.ct
+        while self.bufs and self.bufs[0][0].dwFlags & self.DONE:
+            h, mem = self.bufs.popleft()
+            self.pending += mem.raw[:h.dwBytesRecorded]
+            h.dwBytesRecorded = 0
+            h.dwFlags &= ~self.DONE
+            self.mm.midiInAddBuffer(self.hin, ct.byref(h), ct.sizeof(h))
+            self.bufs.append((h, mem))
+        while True:                             # whole messages out of what came
+            start = self.pending.find(0xF0)
+            if start < 0:
+                self.pending.clear()
+                return
+            end = self.pending.find(0xF7, start)
+            if end < 0:
+                del self.pending[:start]
+                return
+            self.msgs.append(bytes(self.pending[start:end + 1]))
+            del self.pending[:end + 1]
+
+    def receive(self, timeout):
+        end = time.monotonic() + timeout
+        while True:
+            self._drain()
+            if self.msgs:
+                return self.msgs.popleft()
+            if time.monotonic() >= end:
+                return None
+            time.sleep(0.002)
+
+    def close(self):
+        ct, wt = self.ct, self.wt
+        hin, hout, self.hin, self.hout = self.hin, self.hout, wt.HANDLE(), wt.HANDLE()
+        if hin:
+            self.mm.midiInStop(hin)
+            self.mm.midiInReset(hin)
+            for h, _mem in self.bufs:
+                self.mm.midiInUnprepareHeader(hin, ct.byref(h), ct.sizeof(h))
+            self.mm.midiInClose(hin)
+        if hout:
+            self.mm.midiOutClose(hout)
+
+
 # ---- the unit, over SysEx (mods/telos-dn1/upload.c) -----------------------------------------------
 
 HDR = bytes((0xF0, 0x7D, 0x54, 0x4C))
@@ -289,16 +495,19 @@ STATUS = {1: 'busy', 2: 'a message it could not read', 3: 'no store yet (format 
           9: 'the card write failed', 10: 'not in the store', 11: 'no upload in progress'}
 S_BUSY = 1
 STATE = {0: '', 1: 'loaded', 2: 'refused', 3: 'dropped'}
+# What to do about a boot refusal code (elekloader's docs/FORMAT.md, "+Drive refusal codes"), where the
+# store alone can't fix it. 15 (DL_R_TABLE): a contribution or an event subscription names a table the
+# flashed build has none of that takes +Drive entries; the unit gives the code, not the table's name.
+HINT = {15: 'it adds to a table or event the flashed build does not have: flash the companion mod that '
+            'adds it (or a newer core) in your OS with TELOS'}
 
 
 def request(cmd, seq, body=b''):
-    from elekloader.datarpc import pack7
     return HDR + bytes((cmd, seq & 0x7F)) + pack7(body) + b'\xf7'
 
 
 def parse_reply(raw):
     """A SysEx message -> (cmd, seq, status, body), or None if it is not a TELOS reply."""
-    from elekloader.datarpc import unpack7
     raw = bytes(raw)
     if len(raw) < 9 or raw[:4] != HDR or raw[-1] != 0xF7 or not raw[4] & 0x40:
         return None
@@ -315,7 +524,7 @@ def _name(s, n):
 
 class Unit:
     """TELOS on a unit, through a port: an object with send(bytes) and receive(timeout) -> bytes or None
-    (one whole SysEx message), as elekloader.datarpc's. The unit answers each request once its UI task
+    (one whole SysEx message), as open_port's. The unit answers each request once its UI task
     has carried it out (about a tick), so one request at a time."""
 
     def __init__(self, port, timeout=None, device_key='digitone-mk1'):
@@ -395,7 +604,6 @@ def unit_main(args, port=None):
     """`python tools/telos.py unit ...`: the store's commands on a unit, over USB MIDI."""
     if port is not None:
         return _unit_run(args, port)
-    from elekloader.datarpc import open_port
     port = open_port(args.port)
     try:
         return _unit_run(args, port)
@@ -416,6 +624,8 @@ def _unit_run(args, port):
                 st = STATE.get(e['state'], '?') + (' %d' % e['code'] if e['code'] else '')
                 print('  %-3s %-31s %-14s %7d bytes  crc %08x  %s' % (
                     'ON' if e['on'] else 'off', e['name'], e['title'], e['size'], e['crc'], st))
+                if e['code'] in HINT:
+                    print('      E%d: %s' % (e['code'], HINT[e['code']]))
         return 0
     if args.cmd == 'format' or (args.cmd == 'add' and not inf['store']):
         u.format()
@@ -449,8 +659,8 @@ def _unit_run(args, port):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog='python tools/telos.py',
-                                 description="TELOS's store, on a unit or in a card image.")
+    prog = 'python tools/telos.py' if sys.argv[0].endswith('.py') else 'telos'      # pip's command, or the exe
+    ap = argparse.ArgumentParser(prog=prog, description="TELOS's store, on a unit or in a card image.")
     ap.add_argument('card', help='the card image (an emulator\'s plusdrive.img), unit: the unit over '
                                  'USB MIDI SysEx, or a folder: an Octatrack\'s CF card')
     ap.add_argument('--device', default='digitone-mk1')
