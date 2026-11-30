@@ -11,14 +11,14 @@ firmware, and is meant for every device elekloader supports.
 
 | Device | telos | Status |
 |---|---|---|
-| Digitone mk1 and Digitone Keys (OS 1.43, 1.44) | 0.2 | runs on a unit (OS 1.44); OS 1.43 in digiemu's emulator only |
+| Digitone mk1 and Digitone Keys (OS 1.43, 1.44) | 0.4 | runs on a unit (OS 1.44); OS 1.43 in digiemu's emulator only |
 | Octatrack MKI and MKII (OS 1.40C) | 0.4 | runs in octabam's emulator only; in [`octatrack/`](octatrack/README.md) |
-| Digitakt mk1 (OS 1.53, 1.54) | 0.3 | runs in digiemu's emulator only; needs elekloader core 4.5 or newer; in [`digitakt/`](digitakt/mod.json) |
-| Digitakt II (OS 1.17) | 0.3 | runs in ElekLabs digikit's emulator; [digitakt2/README.md](digitakt2/README.md) |
-| Digitone II (OS 1.12) | 0.3 | runs in ElekLabs digikit's emulator; [digitone2/README.md](digitone2/README.md) |
+| Digitakt mk1 (OS 1.53, 1.54) | 0.4 | runs in digiemu's emulator only; needs elekloader core 4.5 or newer; in [`digitakt/`](digitakt/mod.json) |
+| Digitakt II (OS 1.17) | 0.4 | runs in ElekLabs digikit's emulator; [digitakt2/README.md](digitakt2/README.md) |
+| Digitone II (OS 1.12) | 0.4 | runs in ElekLabs digikit's emulator; [digitone2/README.md](digitone2/README.md) |
 | Analog Four MKII (OS 1.56) | 0.3 | built against stock 1.56 only; the A4 Drive Loader under TELOS's name, in [`a4mk2/`](a4mk2/README.md) |
 | Analog Rytm MKII (OS 1.74) | 0.1 | built against stock 1.74 only; the Rytm Drive Loader under TELOS's name, in [`ar2/`](ar2/README.md) |
-| Model:Cycles, Model:Samples (OS 1.13) | 0.3 | runs in digiemu's emulator only; needs elekloader core-mc / core-ms 0.4 or newer; [models/README.md](models/README.md) |
+| Model:Cycles, Model:Samples (OS 1.13) | 0.4 | runs in digiemu's emulator only; needs elekloader core-mc / core-ms 0.4 or newer; [models/README.md](models/README.md) |
 | Analog Rytm MKI, Analog Four MKI | | planned |
 
 The rest of this page is the Digitone mk1's: OS 1.43 and 1.44, on elekloader's core-dn1 5.0 or newer.

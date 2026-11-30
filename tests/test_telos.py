@@ -161,7 +161,7 @@ class FakeUnit:
         seq, entries = c.read()
         if cmd == telos.C_INFO:
             return 0, struct.pack('>BBHHIII', 1, int(self.store), len(entries), telos.MAX, c.sectors, 4000, 4000) \
-                + b'0.2'.ljust(8, b'\0')
+                + b'0.4'.ljust(8, b'\0')
         if cmd == telos.C_FORMAT:
             c.write(seq, [])
             self.store = True
