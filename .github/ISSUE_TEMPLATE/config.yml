@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Part of TELOS, https://github.com/elekloader/telos (the elekloader OS).
+# The issue chooser: the TELOS report form, a blank issue, or the docs.
+blank_issues_enabled: true
+contact_links:
+  - name: TELOS docs
+    url: https://github.com/elekloader/elekloader/blob/main/docs/TELOS.md
+    about: Install, sending mods, switching them on and off, back to stock, and the FAQ.

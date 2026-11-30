@@ -21,7 +21,9 @@ firmware, and is meant for every device elekloader supports.
 | Model:Cycles, Model:Samples (OS 1.13) | 0.4 | runs in digiemu's emulator only; needs elekloader core-mc / core-ms 0.4 or newer; [models/README.md](models/README.md) |
 | Analog Rytm MKI, Analog Four MKI | | planned |
 
-The rest of this page is the Digitone mk1's: OS 1.43 and 1.44, on elekloader's core-dn1 5.0 or newer.
+The rest of this page is the Digitone mk1's: OS 1.43 and 1.44, on elekloader's core-dn1 5.4 or newer. TELOS
+builds with core-dn1 5.0 to 5.3, but those don't list the OS's tasks (`core_tasks`), so TELOS finds no safe
+moment to write sites and refuses every mod (`E26`).
 Version 0.2 has run on a Digitone mk1 with OS 1.44: three mods sent over USB (19 KB in 0.6 s),
 restarted into, run, and switched off and on again from the unit.
 
@@ -56,7 +58,10 @@ The sender is `tools/telos.py`, one file that needs no elekloader. Any of these:
 - **pip** (Python 3.8 or newer): `pip install git+https://github.com/elekloader/telos` gives the
   `telos` command. On Windows it installs nothing else (it talks to the Windows MIDI API itself). On
   macOS and Linux it also installs mido and python-rtmidi; where python-rtmidi has no wheel for your
-  Python, pip builds it, which needs a C++ compiler and the Python and ALSA headers.
+  Python, pip builds it, which needs a C++ compiler and the Python and ALSA headers. Without them,
+  `pip install --no-deps git+https://github.com/elekloader/telos` installs the card commands, and
+  `telos unit` says what it needs. (The two packages stay required, not an extra, so that `telos unit`
+  works straight after `pip install` wherever a wheel exists.)
 - **The file**: `python telos.py unit ...`, with the same packages as pip's on macOS and Linux.
 - **A Windows exe** (no Python on the computer that runs it), built with PyInstaller:
   `pyinstaller --onefile --name telos tools/telos.py` makes `dist/telos.exe`.

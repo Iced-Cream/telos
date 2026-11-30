@@ -633,15 +633,34 @@ def _unit_run(args, port):
         if args.cmd == 'format':
             return 0
     if args.cmd == 'add':
-        have = {e['name'] for e in u.read()}
-        for p in args.mods:
-            e = mod_entry(p, u.dev, on=not args.off)
-            if e['name'] in have:
+        have = {e['name']: e['size'] for e in u.read()}
+        mods = [mod_entry(p, u.dev, on=not args.off) for p in args.mods]
+
+        def secs(n):
+            return (n + SECTOR - 1) // SECTOR
+        # Room first: the unit takes a name only once its old copy is removed, so a file that can't fit
+        # even without that copy is refused here, before anything is removed (a store formatted just now
+        # is empty: no check).
+        if inf['store']:
+            free = inf['free']
+            for e in mods:
+                old = secs(have[e['name']]) if e['name'] in have else 0
+                if secs(len(e['data'])) > free + old:
+                    raise ModError('%s needs %d KB and the store has %d KB free; nothing was sent' % (
+                        e['name'], secs(len(e['data'])) // 2, (free + old) // 2))
+                free += old - secs(len(e['data']))
+        for e in mods:
+            replaced = e['name'] in have
+            if replaced:
                 u.remove(e['name'])
-            u.add(e, lambda d, n: print('\r  %s %d / %d' % (e['name'], d, n), end='', flush=True))
+            try:
+                u.add(e, lambda d, n: print('\r  %s %d / %d' % (e['name'], d, n), end='', flush=True))
+            except ModError as x:
+                if not replaced:
+                    raise
+                raise ModError("%s (the unit's old %s was removed first: send it again)" % (x, e['name']))
             print('\nSENT %s (%s)' % (e['name'], 'on' if e['on'] else 'off'))
-        print('They load after a restart: MODS (TELOS) > APPLY & RESTART, or python tools/telos.py '
-              'unit restart')
+        print('They load after a restart: MODS (TELOS) > APPLY & RESTART, or %s unit restart' % prog())
     elif args.cmd in ('on', 'off'):
         u.set(args.name, args.cmd == 'on')
         print('%s is %s from the next boot' % (args.name, args.cmd.upper()))
@@ -658,9 +677,13 @@ def _unit_run(args, port):
     return 0
 
 
+def prog():
+    """How the user runs this: the file, or pip's command (or the exe)."""
+    return 'python tools/telos.py' if sys.argv[0].endswith('.py') else 'telos'
+
+
 def main(argv=None):
-    prog = 'python tools/telos.py' if sys.argv[0].endswith('.py') else 'telos'      # pip's command, or the exe
-    ap = argparse.ArgumentParser(prog=prog, description="TELOS's store, on a unit or in a card image.")
+    ap = argparse.ArgumentParser(prog=prog(), description="TELOS's store, on a unit or in a card image.")
     ap.add_argument('card', help='the card image (an emulator\'s plusdrive.img), unit: the unit over '
                                  'USB MIDI SysEx, or a folder: an Octatrack\'s CF card')
     ap.add_argument('--device', default='digitone-mk1')
@@ -684,7 +707,7 @@ def main(argv=None):
                 raise ModError('%s is for the Digitone mk1\'s unit' % args.cmd)
             return ot_main(args)
         if args.cmd in ('info', 'restart', 'format'):
-            raise ModError('%s is for the unit: python tools/telos.py unit %s' % (args.cmd, args.cmd))
+            raise ModError('%s is for the unit: %s unit %s' % (args.cmd, prog(), args.cmd))
         card = Card(args.card, args.device)
         seq, entries = card.read()
         if args.cmd == 'list':

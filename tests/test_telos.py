@@ -289,6 +289,75 @@ def test_a_refusal_says_what_to_do():
         assert 'refused 15' in text.getvalue() and 'flash the companion' in text.getvalue()
 
 
+class _Short(FakeUnit):
+    """A unit with `free` sectors free that may refuse BEGIN (6, no free run of sectors holds it)."""
+    free, refuse = 4000, False
+
+    def do(self, cmd, b):
+        if cmd == telos.C_BEGIN and self.refuse:
+            return 6, b''
+        st, out = super().do(cmd, b)
+        if cmd == telos.C_INFO:
+            out = out[:10] + struct.pack('>II', self.free, self.free) + out[18:]
+        return st, out
+
+
+def test_no_room_removes_nothing():
+    """A file that can't fit even once its old copy is gone is refused before that copy is removed."""
+    with tempfile.TemporaryDirectory() as d:
+        card = _card(d)
+        unit = _Short(card)
+        assert _unit(unit, 'add', mods=[_mod(d, 'solo.elemod', pad=100)]) == 0
+        unit.free = 2                                     # 1 KB free, plus the old copy's one sector
+        try:
+            _unit(unit, 'add', mods=[_mod(d, 'hello.elemod'), _mod(d, 'solo.elemod', pad=5000)])
+            raise AssertionError('sent a file the store has no room for')
+        except ModError as e:
+            assert 'solo.elemod needs 5 KB' in str(e) and 'nothing was sent' in str(e)
+        assert [e['name'] for e in telos.Card(card).read()[1]] == ['solo.elemod']   # old copy kept
+        unit.free = 4                                     # the same file fits in free + the old copy
+        assert _unit(unit, 'add', mods=[_mod(d, 'solo.elemod', pad=2000)]) == 0
+
+
+def test_a_failed_replace_says_the_old_copy_is_gone():
+    """If the upload fails after the old copy was removed, the error says so."""
+    with tempfile.TemporaryDirectory() as d:
+        card = _card(d)
+        unit = _Short(card)
+        assert _unit(unit, 'add', mods=[_mod(d, 'solo.elemod', pad=100)]) == 0
+        unit.refuse = True
+        try:
+            _unit(unit, 'add', mods=[_mod(d, 'solo.elemod', pad=200)])
+            raise AssertionError('a refused BEGIN went unnoticed')
+        except ModError as e:
+            assert 'no free run of sectors' in str(e)
+            assert "old solo.elemod was removed first: send it again" in str(e)
+        try:                                              # a new name: nothing was removed, nothing said
+            _unit(unit, 'add', mods=[_mod(d, 'hello.elemod')])
+            raise AssertionError('a refused BEGIN went unnoticed')
+        except ModError as e:
+            assert 'removed first' not in str(e)
+
+
+def test_the_hints_name_the_command():
+    """`python tools/telos.py` when run as the file, `telos` when run as pip's command (or the exe)."""
+    argv0 = sys.argv[0]
+    try:
+        for a0, want in (('tools/telos.py', 'python tools/telos.py unit restart'), ('telos', ' telos unit restart')):
+            sys.argv[0] = a0
+            with tempfile.TemporaryDirectory() as d:
+                text = io.StringIO()
+                with contextlib.redirect_stdout(text):
+                    assert _unit(FakeUnit(_card(d)), 'add', mods=[_mod(d, 'hello.elemod')]) == 0
+                assert want in text.getvalue(), text.getvalue()
+                err = io.StringIO()
+                with contextlib.redirect_stderr(err):
+                    assert telos.main([_card(d), 'restart']) == 1
+                assert 'restart is for the unit: %s' % want.strip() in err.getvalue(), err.getvalue()
+    finally:
+        sys.argv[0] = argv0
+
+
 def test_the_pack7_groups():
     for data in (b'', b'\x80', bytes(range(256)) * 3):
         p = telos.pack7(data)
