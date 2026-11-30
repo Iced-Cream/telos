@@ -52,8 +52,8 @@ and the stock shadow in the build descriptor): this folder beside core-ot and se
 - **Memory.** `drive_area` (2 MB) holds the mods; `drive_staging` (256 KB) one file at a time;
   `telos_heap` (768 KB) the link's working memory. All three are `.bss` in core's reserve, so the
   build takes about 3 MB of sample memory more.
-- **`memcpy`.** `telos.c` exports one: GCC calls it for `dlink.c`'s struct copies, and core-ot
-  has none.
+- **`memcpy`.** `telos.c` has one: GCC calls it for `dlink.c`'s struct copies, and core-ot has
+  none. TELOS exports none of its names (`"exports": []`), so a card mod brings its own.
 
 ## On the unit: MAIN MENU > MODS (0.2, restart 0.4)
 

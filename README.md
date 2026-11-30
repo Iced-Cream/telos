@@ -137,6 +137,10 @@ project needs after the mod is gone. The layout is in `telos.h` and `projset.c`.
 python -m elekloader.sdk.build . --stock Digitone_and_Digitone_Keys_OS1.44.syx --out out
 ```
 
+Every TELOS mod.json has `"exports": []`: TELOS's globals, `memcpy` among them, stay its own, so a
+mod that defines the same names links beside it. An elekloader SDK that predates `"exports"` ignores
+the key and exports them all.
+
 ```bash
 python tests/test_telos.py
 ```
