@@ -60,6 +60,14 @@ restarted into, run, and switched off and on again from the unit.
    e.g. `E33 payloads 64`), `remove` for a file in the build or running (13), and `format` while
    +Drive mods run (14). `clear` switches everything off, then removes what it can. No card image.
 
+   **Analog Four MKII** (coming in 0.5): `telos unit --device analog-four-mk2 ...` (port `Analog Four`
+   by default) drives the A4's Drive Loader 0.3 or newer the same way (elekloader's
+   `mods/drive-loader-a4mk2/TELOS.md`), over the loader's own store on the +Drive: `info` gives that
+   store's free space and largest free run, and a file must fit the largest run. A re-sent file is
+   written next to the old one, which is freed only once the new one is in, so a replacement needs that
+   room too; when the unit has none, `add` stops and says so and never removes anything to make room.
+   USB only. No card image.
+
 ### Install the sender
 
 The sender is `tools/telos.py`, one file that needs no elekloader. Any of these:

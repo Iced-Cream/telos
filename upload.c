@@ -29,7 +29,8 @@
  * Statuses: 0 OK, 1 BUSY, 2 BAD, 3 NO_STORE, 4 EXISTS, 5 DIR_FULL, 6 NO_ROOM, 7 ORDER, 8 CRC, 9 WRITE,
  * 10 NOT_FOUND, 11 NO_UPLOAD; a failure's reply has no body. 12 to 14 are the Analog Rytm MKII's Drive
  * Loader's (drive-loader-ar2 0.13, which answers these commands on its +Drive's /mods; elekloader's
- * mods/drive-loader-ar2/TELOS.md), shared so the other boxes can use them later: 12 NO_FIT (SET: the
+ * mods/drive-loader-ar2/TELOS.md; the Analog Four MKII's drive-loader-a4mk2 0.3 answers them too, its
+ * TELOS.md), shared so the other boxes can use them later: 12 NO_FIT (SET: the
  * build would not load with it; body u8 refusal code, u8 0, u16 argument, 32 bytes detail, as
  * docs/FORMAT.md's "+Drive refusal codes"), 13 IN_USE (DELETE: in the build or running), 14 RUNNING
  * (FORMAT: +Drive mods are running).

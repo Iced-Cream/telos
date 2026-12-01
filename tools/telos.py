@@ -20,7 +20,11 @@ SysEx: elekloader's mods/drive-loader-ar2/TELOS.md) the mods are the .elemod fil
 /mods, listed flat by file name, and /mods/active names the ones a boot links. Over `unit` only: an
 upload goes over the file of the same name where it is (or into /mods/transfers), so nothing is
 removed first; `on` runs the MODS page's check and is refused when the build would not load; a file
-in /mods/active or in use is not removed; and FORMAT is refused while +Drive mods run.
+in /mods/active or in use is not removed; and FORMAT is refused while +Drive mods run. The Analog Four
+MKII (--device analog-four-mk2, its Drive Loader 0.3 or newer: elekloader's mods/drive-loader-a4mk2/TELOS.md)
+works the same way over its own store on the +Drive, so INFO's free space and largest run are the
+store's, and an upload needs a free run that long even when it replaces a file (the old one is freed
+only once the new one is in).
 
 It stands alone: Python 3.8 or newer, and for `unit` on macOS and Linux mido and python-rtmidi
 (`pip install mido python-rtmidi`; on Windows it talks to winmm itself, through ctypes). The few
@@ -65,14 +69,16 @@ HEAD = struct.Struct('>4sHHIIII8x')
 # (/telos/store, digitakt/store.c): over USB only.
 STORE = {'digitone-mk1': (0x380000, 0x1000), 'digitakt-mk1': (None, 0x1000), 'digitakt-mk2': (None, 0x1000),
          'digitone-mk2': (0x7FE000, 0x1000), 'model-cycles': (None, 0x1000), 'model-samples': (None, 0x1000),
-         'analog-rytm-mk2': (None, None)}
+         'analog-rytm-mk2': (None, None), 'analog-four-mk2': (None, None)}
 # The boxes whose Drive Loader answers TELOS on its +Drive's /mods (mods/drive-loader-ar2/TELOS.md in
 # elekloader): no store of TELOS's own, so INFO's sectors are the largest upload the unit takes, a
 # same-name upload replaces the file in place (no removal first), and SET, DELETE and FORMAT can be
-# refused (S_NO_FIT, S_IN_USE, S_RUNNING). The A4 MKII follows once its loader has the handler.
-DRIVE = {'analog-rytm-mk2'}
+# refused (S_NO_FIT, S_IN_USE, S_RUNNING). The A4 MKII's (mods/drive-loader-a4mk2/TELOS.md) is the same
+# over its loader's own store, so its INFO's sectors, free and largest are that store's (DRIVE_STORE).
+DRIVE = {'analog-rytm-mk2', 'analog-four-mk2'}
+DRIVE_STORE = {'analog-four-mk2'}
 # The MIDI port's name to look for when --port isn't given.
-PORT = {'analog-rytm-mk2': 'Rytm'}
+PORT = {'analog-rytm-mk2': 'Rytm', 'analog-four-mk2': 'Analog Four'}
 
 
 class _Dev:
@@ -512,7 +518,7 @@ STATUS = {1: 'busy', 2: 'a message it could not read', 3: 'no store yet (format 
           9: 'the card write failed', 10: 'not in the store', 11: 'no upload in progress',
           12: 'the build would not load with it', 13: 'it is in the build or running: switch it off first '
           '(and restart, if it runs)', 14: '+Drive mods are running: switch them off and restart, then format'}
-S_BUSY, S_NO_FIT, S_IN_USE, S_RUNNING = 1, 12, 13, 14
+S_BUSY, S_DIR_FULL, S_NO_ROOM, S_NO_FIT, S_IN_USE, S_RUNNING = 1, 5, 6, 12, 13, 14
 STATE = {0: '', 1: 'loaded', 2: 'refused', 3: 'dropped'}
 # What to do about a boot refusal code (elekloader's docs/FORMAT.md, "+Drive refusal codes"), where the
 # store alone can't fix it. 15 (DL_R_TABLE): a contribution or an event subscription names a table the
@@ -525,7 +531,7 @@ REFUSAL = {1: 'missing', 2: 'changed', 3: 'too-big', 4: 'json', 5: 'format', 6: 
            30: 'clash', 31: 'std', 32: 'ids', 33: 'payloads'}
 HINT = {15: 'it adds to a table or event the flashed build does not have: flash the companion mod that '
             'adds it (or a newer core) in your OS with TELOS',
-        33: 'the payload table is full (64 entries): switch off another mod that has a payload'}
+        33: 'the payload table is full: switch off another mod that has a payload'}
 
 
 class UnitRefused(ModError):
@@ -583,6 +589,7 @@ class Unit:
             timeout = float(os.environ.get('TELOS_TIMEOUT', '30' if self.first is None else '5'))   # 16 KB block
         self.port, self.timeout, self.seq = port, timeout, 0
         self.drive = device_key in DRIVE         # /mods on the +Drive (DRIVE): no store of TELOS's own
+        self.most = MAX
 
     def call(self, cmd, body=b''):
         for _ in range(100):                     # BUSY: the last request is still being carried out
@@ -602,6 +609,8 @@ class Unit:
             time.sleep(0.05)
         if r[2]:
             why = STATUS.get(r[2], r[2])
+            if r[2] == S_DIR_FULL and self.drive:
+                why = 'the unit lists %d mods at most' % self.most
             if r[2] == S_NO_FIT and refusal(r[3]):
                 why = '%s: %s' % (why, refusal(r[3]))
             raise UnitRefused('the unit refused command 0x%02x: %s' % (cmd, why), r[2], r[3])
@@ -611,6 +620,7 @@ class Unit:
         b = self.call(C_INFO)
         n, most = struct.unpack_from('>HH', b, 2)
         sectors, free, largest = struct.unpack_from('>III', b, 6)
+        self.most = most
         return {'protocol': b[0], 'store': bool(b[1]), 'entries': n, 'most': most, 'sectors': sectors,
                 'free': free, 'largest': largest, 'version': _cstr(b[18:26])}
 
@@ -743,9 +753,15 @@ def _unit_run(args, port):
 
 def _drive_run(u, inf, args):
     """unit_main on a box whose Drive Loader answers TELOS on /mods (DRIVE)."""
+    store = u.dev.key in DRIVE_STORE             # INFO's room is a store's (the A4), not one upload stage's
     if args.cmd in ('info', 'list'):
-        print('TELOS %s on the unit (+Drive /mods): %d of %d mods, uploads up to %d KB' % (
-            inf['version'], inf['entries'], inf['most'], inf['largest'] // 2))
+        if store:
+            print('TELOS %s on the unit (+Drive /mods): %d of %d mods, %d KB free (largest run %d KB) of %d KB'
+                  % (inf['version'], inf['entries'], inf['most'], inf['free'] // 2, inf['largest'] // 2,
+                     inf['sectors'] // 2))
+        else:
+            print('TELOS %s on the unit (+Drive /mods): %d of %d mods, uploads up to %d KB' % (
+                inf['version'], inf['entries'], inf['most'], inf['largest'] // 2))
         if args.cmd == 'list':
             for e in u.read():
                 st = STATE.get(e['state'], '?') + (' E%d %s' % (e['code'], REFUSAL.get(e['code'], '?'))
@@ -761,23 +777,32 @@ def _drive_run(u, inf, args):
         return 0
     if args.cmd == 'add':
         mods = [mod_entry(p, u.dev, on=not args.off) for p in args.mods]
-        for e in mods:                           # the stage takes one upload: each must fit it on its own
+        for e in mods:                           # each must fit the stage (or the store's largest run) on its own
             if len(e['data']) > inf['largest'] * SECTOR:
-                raise ModError('%s is %d KB and the unit takes uploads up to %d KB; nothing was sent' % (
-                    e['name'], (len(e['data']) + 1023) // 1024, inf['largest'] // 2))
-        refused = []
+                raise ModError('%s is %d KB and the unit takes uploads up to %d KB%s; nothing was sent' % (
+                    e['name'], (len(e['data']) + 1023) // 1024, inf['largest'] // 2,
+                    ' (its store\'s largest free run)' if store else ''))
+        refused, sent = [], []
         for e in mods:                           # a same-name upload replaces the file where it is: no removal
             try:
                 u.add(e, lambda d, n: print('\r  %s %d / %d' % (e['name'], d, n), end='', flush=True))
             except UnitRefused as x:
+                if x.status == S_NO_ROOM:        # never make room by removing: say so and stop
+                    raise ModError('%s not sent: no free run on the unit holds its %d KB. Nothing was removed; '
+                                   'remove a mod you no longer need (%s unit --device %s remove NAME), then add '
+                                   'again. Sent before it: %s' % (
+                                       e['name'], (len(e['data']) + 1023) // 1024, prog(), u.dev.key,
+                                       ', '.join(sent) or 'none'))
                 if x.status != S_NO_FIT:
                     raise
                 print('\nSENT %s, but not on: %s' % (e['name'], refusal(x.body) or STATUS[S_NO_FIT]))
                 refused.append(e['name'])
+                sent.append(e['name'])
                 continue
+            sent.append(e['name'])
             print('\nSENT %s (%s)' % (e['name'], 'on' if e['on'] else 'off'))
-        print('They load after a restart: SETTINGS > GLOBAL > MODS > APPLY & RESTART, or %s unit restart'
-              ' --device %s' % (prog(), u.dev.key))
+        print('They load after a restart: SETTINGS > GLOBAL > MODS > APPLY & RESTART, or %s unit --device %s'
+              ' restart' % (prog(), u.dev.key))
         if refused:
             raise ModError('%d sent but left off, the build would not load with them: %s' % (
                 len(refused), ', '.join(refused)))
@@ -833,8 +858,8 @@ def main(argv=None):
     ap.add_argument('card', help='the card image (an emulator\'s plusdrive.img), unit: the unit over '
                                  'USB MIDI SysEx, or a folder: an Octatrack\'s CF card')
     ap.add_argument('--device', default='digitone-mk1')
-    ap.add_argument('--port', help='with unit: a MIDI port whose name has this in it (Digitone, or Rytm '
-                                   'for analog-rytm-mk2)')
+    ap.add_argument('--port', help='with unit: a MIDI port whose name has this in it (Digitone, Rytm for '
+                                   'analog-rytm-mk2, Analog Four for analog-four-mk2)')
     sub = ap.add_subparsers(dest='cmd', required=True)
     sub.add_parser('list')
     a = sub.add_parser('add')
