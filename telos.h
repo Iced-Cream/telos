@@ -21,6 +21,96 @@
 #define TELOS_H
 
 #include "vendor/drive-loader/dl.h"
+#if defined(TELOS_DT2) || defined(TELOS_DN2)
+#define TELOS_MK2                        /* the Digitakt II and Digitone II: the mk1 Digitakt's project lists (TELOS_DT1 too) */
+#endif
+#if defined(TELOS_MC) || defined(TELOS_MS)
+#define TELOS_MODELS                     /* the Model:Cycles and Model:Samples: the mk1 Digitakt's file store and
+                                          * project lists (TELOS_DT1 too), core-mc/core-ms 0.4 */
+#endif
+#if defined(TELOS_MODELS)
+#include "model-cycles/core.h"           /* core-ms 0.4 exports the same names */
+#elif defined(TELOS_DT2)                 /* the Digitakt II: the mk1's file store */
+#include "digitakt-mk2/core.h"
+#elif defined(TELOS_DN2)                 /* the Digitone II: raw sectors (digitone2/store.c) */
+#include "digitone-mk2/core.h"
+#elif defined(TELOS_DT1)
+#include "digitakt-mk1/core3.h"
+#else
+#include "digitone-mk1/core3.h"
+#endif
+
+/* The store's sectors, from its start (0 .. TS_SECTORS - 1): 0, or < 0. The Digitone's are raw eMMC
+ * sectors from TS_SECTOR; the Digitakt's a file on the +Drive (digitakt/store.c). */
+int ts_read(u32 sector, u32 bytes, void *buf);
+int ts_write(u32 sector, u32 bytes, const void *buf);
+int ts_create(void);                     /* FORMAT: makes the store where it must be made (0, or < 0) */
+
+/* The keys, as the firmware's key events give them (the Digitakt's are one lower; the Digitakt II's
+ * and Digitone II's are their panel codes, in another order). */
+#if defined(TELOS_MODELS)
+/* The Models have no YES, NO or arrows: FUNCTION is YES, BACK is NO, and the last four trigs are the arrows
+ * (13 LEFT, 14 UP, 15 DOWN, 16 RIGHT). FUNCTION + SETTINGS opens the page (page.c). */
+#define KEY_TEMPO   14
+#define KEY_PLAY    10
+#define KEY_STOP    11
+#define KEY_YES     1
+#define KEY_NO      12
+#define KEY_UP      29
+#define KEY_DOWN    30
+#define KEY_LEFT    28
+#define KEY_RIGHT   31
+#define KEY_SETTINGS 13
+#define YES_NAME    "FUNC"
+#define NO_NAME     "BACK"
+#define ASK_FOOT    "FUNC LOAD  BACK KEEP"    /* 20 characters: 21 clip */
+/* The screen calls, as the Digitakt's: fill takes a row step, text a font object (made once from the small
+ * glyphs) and flags in place of a length. */
+void *telos_font(void);
+#define fw_textf    fw_text
+#define fw_font5    (telos_font())
+#define FONT_TITLE  fw_font5
+#define fw_fillrect(bmp, x0, y0, x1, y1, c) fw_fill(bmp, x0, y0, x1, y1, c, 1)
+#elif defined(TELOS_MK2)
+#define KEY_TEMPO   9
+#define KEY_PLAY    20
+#define KEY_STOP    21
+#define KEY_YES     10
+#define KEY_NO      12
+#define KEY_UP      11
+#define KEY_DOWN    14
+#define KEY_LEFT    13
+#define KEY_RIGHT   15
+#define FONT_TITLE  fw_font5
+#elif defined(TELOS_DT1)
+#define KEY_TEMPO   8
+#define KEY_PLAY    10
+#define KEY_STOP    11
+#define KEY_YES     12
+#define KEY_NO      13
+#define KEY_UP      14
+#define KEY_DOWN    15
+#define KEY_LEFT    16
+#define KEY_RIGHT   17
+#define FONT_TITLE  fw_font5
+#else
+#define KEY_TEMPO   9
+#define KEY_PLAY    11
+#define KEY_STOP    12
+#define KEY_YES     13
+#define KEY_NO      14
+#define KEY_UP      15
+#define KEY_DOWN    16
+#define KEY_LEFT    17
+#define KEY_RIGHT   18
+#define FONT_TITLE  fw_font_title
+#endif
+
+#ifndef YES_NAME
+#define YES_NAME    "YES"
+#define NO_NAME     "NO"
+#define ASK_FOOT    "YES LOAD+RESTART  NO KEEP"
+#endif
 
 #define TS_SECTOR     0x380000u          /* tools/telos.py's STORE */
 #define TS_SECTORS    0x1000u            /* 2 MB */
