@@ -1,0 +1,31 @@
+{
+ "id": "site-check",
+ "version": "0.1",
+ "title": "SITE CHECK",
+ "category": "Test",
+ "license": "GPL-2.0-or-later",
+ "author": "irpina",
+ "description": "A TELOS test: one code site of its own (the view controller's set-dirty routine), counting its calls after the bytes SITE.",
+ "device": "model-samples",
+ "os": "1.13",
+ "sources": [
+  "../site.s"
+ ],
+ "defsym": {
+  "SET_DIRTY": "0x40075c4e"
+ },
+ "sites": [
+  {
+   "addr": "0x40075c4e",
+   "stock": "7001206f0004",
+   "op": "jmp",
+   "target": "sc_dirty"
+  }
+ ],
+ "requires": [
+  "core"
+ ],
+ "resources": {
+  "core": "0.4"
+ }
+}

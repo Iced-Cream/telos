@@ -24,7 +24,13 @@
 #if defined(TELOS_DT2) || defined(TELOS_DN2)
 #define TELOS_MK2                        /* the Digitakt II and Digitone II: the mk1 Digitakt's project lists (TELOS_DT1 too) */
 #endif
-#if defined(TELOS_DT2)                   /* the Digitakt II: the mk1's file store */
+#if defined(TELOS_MC) || defined(TELOS_MS)
+#define TELOS_MODELS                     /* the Model:Cycles and Model:Samples: the mk1 Digitakt's file store and
+                                          * project lists (TELOS_DT1 too), core-mc/core-ms 0.4 */
+#endif
+#if defined(TELOS_MODELS)
+#include "model-cycles/core.h"           /* core-ms 0.4 exports the same names */
+#elif defined(TELOS_DT2)                 /* the Digitakt II: the mk1's file store */
 #include "digitakt-mk2/core.h"
 #elif defined(TELOS_DN2)                 /* the Digitone II: raw sectors (digitone2/store.c) */
 #include "digitone-mk2/core.h"
@@ -42,7 +48,30 @@ int ts_create(void);                     /* FORMAT: makes the store where it mus
 
 /* The keys, as the firmware's key events give them (the Digitakt's are one lower; the Digitakt II's
  * and Digitone II's are their panel codes, in another order). */
-#if defined(TELOS_MK2)
+#if defined(TELOS_MODELS)
+/* The Models have no YES, NO or arrows: FUNCTION is YES, BACK is NO, and the last four trigs are the arrows
+ * (13 LEFT, 14 UP, 15 DOWN, 16 RIGHT). FUNCTION + SETTINGS opens the page (page.c). */
+#define KEY_TEMPO   14
+#define KEY_PLAY    10
+#define KEY_STOP    11
+#define KEY_YES     1
+#define KEY_NO      12
+#define KEY_UP      29
+#define KEY_DOWN    30
+#define KEY_LEFT    28
+#define KEY_RIGHT   31
+#define KEY_SETTINGS 13
+#define YES_NAME    "FUNC"
+#define NO_NAME     "BACK"
+#define ASK_FOOT    "FUNC LOAD  BACK KEEP"    /* 20 characters: 21 clip */
+/* The screen calls, as the Digitakt's: fill takes a row step, text a font object (made once from the small
+ * glyphs) and flags in place of a length. */
+void *telos_font(void);
+#define fw_textf    fw_text
+#define fw_font5    (telos_font())
+#define FONT_TITLE  fw_font5
+#define fw_fillrect(bmp, x0, y0, x1, y1, c) fw_fill(bmp, x0, y0, x1, y1, c, 1)
+#elif defined(TELOS_MK2)
 #define KEY_TEMPO   9
 #define KEY_PLAY    20
 #define KEY_STOP    21
@@ -75,6 +104,12 @@ int ts_create(void);                     /* FORMAT: makes the store where it mus
 #define KEY_LEFT    17
 #define KEY_RIGHT   18
 #define FONT_TITLE  fw_font_title
+#endif
+
+#ifndef YES_NAME
+#define YES_NAME    "YES"
+#define NO_NAME     "NO"
+#define ASK_FOOT    "YES LOAD+RESTART  NO KEEP"
 #endif
 
 #define TS_SECTOR     0x380000u          /* tools/telos.py's STORE */

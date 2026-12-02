@@ -32,7 +32,7 @@ static int pio(const char *path, u32 off, u32 n, void *buf, int write)
     if (fw_fs_open(path, write ? "w" : "r", &f) != 0)
         return -1;
     f.pos = off;
-    r = write ? fw_fs_write(buf, n, &f) : fw_fs_read(buf, n, &f);
+    r = write ? fw_fs_write(buf, n, &f) : fw_fs_read(buf, n, (void *)&f);
     fw_fs_close(&f);
     return r == (int32_t)n ? 0 : -2;
 }

@@ -19,7 +19,9 @@
 #define EV_KEY(ev)   (*(uint32_t *)((char *)(ev) + 12))
 #define EV_FLAGS(ev) (*(uint32_t *)((char *)(ev) + 16))
 
-#ifdef TELOS_MK2                         /* the II's text call takes flags, not a length: 0, plain */
+#if defined(TELOS_MODELS)                /* flags, not a length; the glyphs are 9 rows, 2 more than the Digitakt's */
+#define TEXTF(bmp, font, x, y, maxlen, ...) fw_textf(bmp, font, x, (y) - 2, 0, __VA_ARGS__)
+#elif defined(TELOS_MK2)                 /* the II's text call takes flags, not a length: 0, plain */
 #define TEXTF(bmp, font, x, y, maxlen, ...) fw_textf(bmp, font, x, y, 0, __VA_ARGS__)
 #else
 typedef int32_t (*text_fn)(void *bmp, const void *font, int32_t x, int32_t y, int32_t maxlen, const char *fmt, ...);
@@ -597,7 +599,7 @@ void telos_proj_draw(void *bmp, void *ctrl)
         int h = 40 * SHOWN / nlines, p = (40 - h) * scroll / (nlines - SHOWN);
         fw_fillrect(bmp, 126, 51 - p - h, 127, 51 - p, -1);
     }
-    TEXTF(bmp, fw_font5, 3, 2, -1, "%s", mode == M_MODS_ASK ? "YES LOAD+RESTART  NO KEEP" : "YES OK");
+    TEXTF(bmp, fw_font5, 3, 2, -1, "%s", mode == M_MODS_ASK ? ASK_FOOT : YES_NAME " OK");
 }
 
 void telos_proj_tick(void *ctrl)
