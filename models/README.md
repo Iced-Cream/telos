@@ -50,6 +50,9 @@ loading?", "Any changes will be lost"); TELOS adds none.
   boot, as on the Digitakt.
 - **Uploads** run in the MIDI task as everywhere. A DATA's write rewrites a 16 KB block of the +Drive, so
   the host waits up to 30 s for each reply on these devices (`TELOS_TIMEOUT`).
+- **std1 mods** link through the core's std map: `std.s` exports `drive_std_map` (as `row.s` on the
+  Digitone mk1), so the build descriptor carries core-mc/ms 0.5's map. On core 0.4, which has none, a
+  std1 mod is refused 31.
 - **The screen calls** are the Models' (`fw_fill`, `fw_text` with a font object made from the small
   glyphs, 9 rows tall: telos.h maps the Digitakt's names onto them).
 

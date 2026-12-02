@@ -245,7 +245,7 @@ static void process(void)
         wr32(body + 10, total);
         wr32(body + 14, largest);
         dl_memset(body + 18, 0, 8);
-        body[18] = '0'; body[19] = '.'; body[20] = '2';
+        body[18] = '0'; body[19] = '.'; body[20] = '4';
         n = 26;
         break;
     }

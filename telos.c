@@ -214,26 +214,24 @@ void dl_sha256(const u8 *p, u32 n, u8 out[32])
 
 int dl_site_ok(u32 addr, u32 len) { return addr >= IMAGE_LO && addr + len <= (u32)IMAGE_END; }
 
-/* A mod's region must lie inside one of the device's free areas, as a flashed mod's must (elekloader's
- * devices/digitone_mk1.py, areas: the same on 1.43 and 1.44). The linker's scratch at 0x44000000 and
- * core's stock copy at 0x44200000 are only used during the link, before any mod runs. */
+/* A mod's region must lie inside one of the device's free areas, as a flashed mod's (elekloader's
+ * devices/<device>.py, areas), and outside the core's linker area (elekloader's ddr_for: the flashed
+ * mods' code, tables and .bss, and above them the +Drive area this linker places mods in) and the
+ * .fast area. On the Digitakt mk1, the Digitone II and the Model:Samples nothing is left: every region
+ * is refused (28). The linker's scratch at 0x44000000 and core's stock copy at 0x44200000 (Digitone
+ * mk1) are only used during the link, before any mod runs. */
 int dl_region_ok(u32 lo, u32 hi)
 {
 #if defined(TELOS_MC)
-    return (lo >= 0x42800000u && hi <= 0x47E00000u)       /* bulk */
-        || (lo >= 0x47E00000u && hi <= 0x47E40000u);      /* ddr: core's 256 KB */
-#elif defined(TELOS_MS)
-    return lo >= 0x47E00000u && hi <= 0x47E40000u;          /* ddr: core's 256 KB (no bulk area) */
-#elif defined(TELOS_DN2)
-    return lo >= 0x47F00000u && hi <= 0x47F40000u;          /* ddr: core's 256 KB */
+    return lo >= 0x42800000u && hi <= 0x47E00000u;          /* bulk (0x47E00000 up: core's linker area) */
 #elif defined(TELOS_DT2)
-    return (lo >= 0x47E7B000u && hi <= 0x47F00000u)       /* ddr-low */
-        || (lo >= 0x47F00000u && hi <= 0x47F40000u);      /* ddr: core's 256 KB */
-#elif defined(TELOS_DT1)
-    return lo >= 0x47BC0000u && hi <= 0x47C00000u;          /* ddr: core's 256 KB (no bulk area) */
+    return lo >= 0x47E7B000u && hi <= 0x47F00000u;          /* ddr-low (0x47F00000 up: core's linker area) */
+#elif defined(TELOS_DT1)                                      /* also the Model:Samples and the Digitone II */
+    (void)lo; (void)hi;                                     /* the 'ddr' area is core's linker area */
+    return 0;
 #else
     return (lo >= 0x44000000u && hi <= 0x47be0000u)       /* bulk */
-        || (lo >= 0x47be0000u && hi <= 0x47c00000u);      /* ddr */
+        || (lo >= 0x47be0000u && hi <= 0x47c00000u);      /* ddr (core-dn1 4.0 and newer link at 0x43EC0000) */
 #endif
 }
 

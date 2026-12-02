@@ -1,6 +1,6 @@
 {
  "id": "telos",
- "version": "0.3",
+ "version": "0.4",
  "title": "TELOS",
  "category": "Framework",
  "license": "GPL-2.0-or-later",
@@ -13,11 +13,13 @@
   "../../page.c",
   "../../upload.c",
   "../../flush.s",
+  "../std.s",
   "../../digitakt/store.c",
   "../../vendor/drive-loader/dlink.c",
   "../../vendor/drive-loader/json.c",
   "../../projset.c"
  ],
+ "exports": [],
  "cflags": [
   "-Os",
   "-fno-ipa-sra",

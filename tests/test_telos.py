@@ -1,12 +1,15 @@
 """TELOS's store from the computer (tools/telos.py) and its agreement with the unit's side (telos.h,
-upload.c). No firmware needed; elekloader must be importable (PYTHONPATH=<elekloader checkout>).
+upload.c). No firmware needed, and no elekloader: telos.py stands alone (test_it_runs_without_elekloader).
 
     python tests/test_telos.py
 """
+import contextlib
+import io
 import json
 import os
 import re
 import struct
+import subprocess
 import sys
 import tempfile
 import zlib
@@ -16,7 +19,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
 
 import telos                                              # noqa: E402
-from elekloader.elemod import ModError                    # noqa: E402
+ModError = telos.ModError                                 # elekloader's when it is importable
 
 HEADER = os.path.join(ROOT, 'telos.h')
 
@@ -142,7 +145,7 @@ class FakeUnit:
         self.store = False
 
     def send(self, raw):
-        from elekloader.datarpc import pack7, unpack7
+        pack7, unpack7 = telos.pack7, telos.unpack7
         assert raw[:4] == telos.HDR and raw[-1] == 0xF7
         cmd, seq, body = raw[4], raw[5], unpack7(raw[6:-1])
         if self.busy:
@@ -161,7 +164,7 @@ class FakeUnit:
         seq, entries = c.read()
         if cmd == telos.C_INFO:
             return 0, struct.pack('>BBHHIII', 1, int(self.store), len(entries), telos.MAX, c.sectors, 4000, 4000) \
-                + b'0.2'.ljust(8, b'\0')
+                + b'0.4'.ljust(8, b'\0')
         if cmd == telos.C_FORMAT:
             c.write(seq, [])
             self.store = True
@@ -267,6 +270,126 @@ def test_the_unit_busy_and_silent():
             raise AssertionError('no reply was taken for one')
         except ModError as e:
             assert 'no reply' in str(e)
+
+
+def test_a_refusal_says_what_to_do():
+    """list shows the boot's code, and for 15 (DL_R_TABLE) what to flash."""
+    class Refused(FakeUnit):
+        def do(self, cmd, b):
+            st, out = super().do(cmd, b)
+            if cmd == telos.C_ENTRY and not st:
+                out = bytes((out[0], 2, 15)) + out[3:]
+            return st, out
+    with tempfile.TemporaryDirectory() as d:
+        unit = Refused(_card(d))
+        assert _unit(unit, 'add', mods=[_mod(d, 'hello.elemod')]) == 0
+        text = io.StringIO()
+        with contextlib.redirect_stdout(text):
+            assert _unit(unit, 'list') == 0
+        assert 'refused 15' in text.getvalue() and 'flash the companion' in text.getvalue()
+
+
+class _Short(FakeUnit):
+    """A unit with `free` sectors free that may refuse BEGIN (6, no free run of sectors holds it)."""
+    free, refuse = 4000, False
+
+    def do(self, cmd, b):
+        if cmd == telos.C_BEGIN and self.refuse:
+            return 6, b''
+        st, out = super().do(cmd, b)
+        if cmd == telos.C_INFO:
+            out = out[:10] + struct.pack('>II', self.free, self.free) + out[18:]
+        return st, out
+
+
+def test_no_room_removes_nothing():
+    """A file that can't fit even once its old copy is gone is refused before that copy is removed."""
+    with tempfile.TemporaryDirectory() as d:
+        card = _card(d)
+        unit = _Short(card)
+        assert _unit(unit, 'add', mods=[_mod(d, 'solo.elemod', pad=100)]) == 0
+        unit.free = 2                                     # 1 KB free, plus the old copy's one sector
+        try:
+            _unit(unit, 'add', mods=[_mod(d, 'hello.elemod'), _mod(d, 'solo.elemod', pad=5000)])
+            raise AssertionError('sent a file the store has no room for')
+        except ModError as e:
+            assert 'solo.elemod needs 5 KB' in str(e) and 'nothing was sent' in str(e)
+        assert [e['name'] for e in telos.Card(card).read()[1]] == ['solo.elemod']   # old copy kept
+        unit.free = 4                                     # the same file fits in free + the old copy
+        assert _unit(unit, 'add', mods=[_mod(d, 'solo.elemod', pad=2000)]) == 0
+
+
+def test_a_failed_replace_says_the_old_copy_is_gone():
+    """If the upload fails after the old copy was removed, the error says so."""
+    with tempfile.TemporaryDirectory() as d:
+        card = _card(d)
+        unit = _Short(card)
+        assert _unit(unit, 'add', mods=[_mod(d, 'solo.elemod', pad=100)]) == 0
+        unit.refuse = True
+        try:
+            _unit(unit, 'add', mods=[_mod(d, 'solo.elemod', pad=200)])
+            raise AssertionError('a refused BEGIN went unnoticed')
+        except ModError as e:
+            assert 'no free run of sectors' in str(e)
+            assert "old solo.elemod was removed first: send it again" in str(e)
+        try:                                              # a new name: nothing was removed, nothing said
+            _unit(unit, 'add', mods=[_mod(d, 'hello.elemod')])
+            raise AssertionError('a refused BEGIN went unnoticed')
+        except ModError as e:
+            assert 'removed first' not in str(e)
+
+
+def test_the_hints_name_the_command():
+    """`python tools/telos.py` when run as the file, `telos` when run as pip's command (or the exe)."""
+    argv0 = sys.argv[0]
+    try:
+        for a0, want in (('tools/telos.py', 'python tools/telos.py unit restart'), ('telos', ' telos unit restart')):
+            sys.argv[0] = a0
+            with tempfile.TemporaryDirectory() as d:
+                text = io.StringIO()
+                with contextlib.redirect_stdout(text):
+                    assert _unit(FakeUnit(_card(d)), 'add', mods=[_mod(d, 'hello.elemod')]) == 0
+                assert want in text.getvalue(), text.getvalue()
+                err = io.StringIO()
+                with contextlib.redirect_stderr(err):
+                    assert telos.main([_card(d), 'restart']) == 1
+                assert 'restart is for the unit: %s' % want.strip() in err.getvalue(), err.getvalue()
+    finally:
+        sys.argv[0] = argv0
+
+
+def test_the_pack7_groups():
+    for data in (b'', b'\x80', bytes(range(256)) * 3):
+        p = telos.pack7(data)
+        assert all(b < 0x80 for b in p) and telos.unpack7(p) == data
+    assert telos.pack7(b'\x80\x01\xff') == b'\x50\x00\x01\x7f'
+
+
+# A run with elekloader not importable: telos.py's `unit list` and `unit add` through main(), the port
+# open_port would give being the fake unit.
+ALONE = r"""
+import sys
+sys.modules['elekloader'] = None                    # import elekloader... raises ImportError
+sys.path[:0] = [sys.argv[1], sys.argv[2]]
+import telos, test_telos
+assert telos.ModError.__module__ == 'telos'
+unit = test_telos.FakeUnit(test_telos._card(sys.argv[3]))
+telos.open_port = lambda name: unit
+mod = test_telos._mod(sys.argv[3], 'hello.elemod')
+assert telos.main(['unit', 'add', mod]) == 0
+assert telos.main(['unit', 'list']) == 0
+assert telos.main(['unit', 'remove', 'nothing.elemod']) == 1
+assert not [m for m in sys.modules if m.startswith('elekloader') and sys.modules[m] is not None]
+"""
+
+
+def test_it_runs_without_elekloader():
+    with tempfile.TemporaryDirectory() as d:
+        r = subprocess.run([sys.executable, '-c', ALONE, os.path.join(ROOT, 'tools'), HERE, d],
+                           capture_output=True, text=True, env=dict(os.environ, PYTHONPATH=''))
+        assert r.returncode == 0, r.stdout + r.stderr
+        assert 'hello.elemod' in r.stdout and 'SENT hello.elemod' in r.stdout, r.stdout
+        assert 'not in the store' in r.stderr, r.stderr
 
 
 def test_the_request_frame():

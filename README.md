@@ -11,17 +11,19 @@ firmware, and is meant for every device elekloader supports.
 
 | Device | telos | Status |
 |---|---|---|
-| Digitone mk1 and Digitone Keys (OS 1.43, 1.44) | 0.2 | runs on a unit (OS 1.44); OS 1.43 in digiemu's emulator only |
+| Digitone mk1 and Digitone Keys (OS 1.43, 1.44) | 0.4 | runs on a unit (OS 1.44); OS 1.43 in digiemu's emulator only |
 | Octatrack MKI and MKII (OS 1.40C) | 0.4 | runs in octabam's emulator only; in [`octatrack/`](octatrack/README.md) |
-| Digitakt mk1 (OS 1.53, 1.54) | 0.3 | runs in digiemu's emulator only; needs elekloader core 4.5 or newer; in [`digitakt/`](digitakt/mod.json) |
-| Digitakt II (OS 1.17) | 0.3 | runs in ElekLabs digikit's emulator; [digitakt2/README.md](digitakt2/README.md) |
-| Digitone II (OS 1.12) | 0.3 | runs in ElekLabs digikit's emulator; [digitone2/README.md](digitone2/README.md) |
+| Digitakt mk1 (OS 1.53, 1.54) | 0.4 | runs in digiemu's emulator only; needs elekloader core 4.5 or newer; in [`digitakt/`](digitakt/mod.json) |
+| Digitakt II (OS 1.17) | 0.4 | runs in ElekLabs digikit's emulator; [digitakt2/README.md](digitakt2/README.md) |
+| Digitone II (OS 1.12) | 0.4 | runs in ElekLabs digikit's emulator; [digitone2/README.md](digitone2/README.md) |
 | Analog Four MKII (OS 1.56) | 0.3 | built against stock 1.56 only; the A4 Drive Loader under TELOS's name, in [`a4mk2/`](a4mk2/README.md) |
 | Analog Rytm MKII (OS 1.74) | 0.1 | built against stock 1.74 only; the Rytm Drive Loader under TELOS's name, in [`ar2/`](ar2/README.md) |
-| Model:Cycles, Model:Samples (OS 1.13) | 0.3 | runs in digiemu's emulator only; needs elekloader core-mc / core-ms 0.4 or newer; [models/README.md](models/README.md) |
+| Model:Cycles, Model:Samples (OS 1.13) | 0.4 | runs in digiemu's emulator only; needs elekloader core-mc / core-ms 0.4 or newer; [models/README.md](models/README.md) |
 | Analog Rytm MKI, Analog Four MKI | | planned |
 
-The rest of this page is the Digitone mk1's: OS 1.43 and 1.44, on elekloader's core-dn1 5.0 or newer.
+The rest of this page is the Digitone mk1's: OS 1.43 and 1.44, on elekloader's core-dn1 5.4 or newer. TELOS
+builds with core-dn1 5.0 to 5.3, but those don't list the OS's tasks (`core_tasks`), so TELOS finds no safe
+moment to write sites and refuses every mod (`E26`).
 Version 0.2 has run on a Digitone mk1 with OS 1.44: three mods sent over USB (19 KB in 0.6 s),
 restarted into, run, and switched off and on again from the unit.
 
@@ -32,14 +34,14 @@ restarted into, run, and switched off and on again from the unit.
    with an older one, the build has no room for them and every mod shows `E17`.
 2. **Flash it**, as any OS update. Back up your projects first; the stock OS file puts the unit back.
 3. **Send mods** with the unit on USB (close Elektron Transfer and Overbridge first: they hold the
-   port), with elekloader importable (`PYTHONPATH=<elekloader checkout>`):
+   port), with the sender ([Install the sender](#install-the-sender)):
 
    ```bash
-   python tools/telos.py unit add MOD.elemod ...
+   telos unit add MOD.elemod ...
    ```
 
    ```bash
-   python tools/telos.py unit restart
+   telos unit restart
    ```
 
    They load after the restart. `add` formats the store the first time and replaces a file of the
@@ -48,6 +50,21 @@ restarted into, run, and switched off and on again from the unit.
    (default `Digitone`). The files go as published: the unit links them against its own OS. The
    same commands with a card image in place of `unit` (an emulator's `plusdrive.img`) write the
    store into the image.
+
+### Install the sender
+
+The sender is `tools/telos.py`, one file that needs no elekloader. Any of these:
+
+- **pip** (Python 3.8 or newer): `pip install git+https://github.com/elekloader/telos` gives the
+  `telos` command. On Windows it installs nothing else (it talks to the Windows MIDI API itself). On
+  macOS and Linux it also installs mido and python-rtmidi; where python-rtmidi has no wheel for your
+  Python, pip builds it, which needs a C++ compiler and the Python and ALSA headers. Without them,
+  `pip install --no-deps git+https://github.com/elekloader/telos` installs the card commands, and
+  `telos unit` says what it needs. (The two packages stay required, not an extra, so that `telos unit`
+  works straight after `pip install` wherever a wheel exists.)
+- **The file**: `python telos.py unit ...`, with the same packages as pip's on macOS and Linux.
+- **A Windows exe** (no Python on the computer that runs it), built with PyInstaller:
+  `pyinstaller --onefile --name telos tools/telos.py` makes `dist/telos.exe`.
 
 ## On the unit
 
@@ -63,7 +80,7 @@ links the new set; NO goes back to SETTINGS. PLAY, STOP and TEMPO stay the Digit
 | `+ON` | on from the next boot |
 | `OFF` | off |
 | `-OFF` | off from the next boot, running until then |
-| `E<n>` | on, but the boot refused it: n is the refusal code (elekloader's docs/FORMAT.md, "+Drive refusal codes") |
+| `E<n>` | on, but the boot refused it: n is the refusal code (elekloader's docs/FORMAT.md, "+Drive refusal codes"). `E15`: the mod adds to a table or event the flashed build does not have: flash the companion mod that adds it (or a newer core) with TELOS |
 
 **A mod that crashes.** A boot that links mods sets a crash guard in the store, and 10 s of ticks later
 clears it. A crash before then restarts the unit at once, and a boot that finds the guard links nothing
@@ -137,11 +154,15 @@ project needs after the mod is gone. The layout is in `telos.h` and `projset.c`.
 python -m elekloader.sdk.build . --stock Digitone_and_Digitone_Keys_OS1.44.syx --out out
 ```
 
+Every TELOS mod.json has `"exports": []`: TELOS's globals, `memcpy` among them, stay its own, so a
+mod that defines the same names links beside it. An elekloader SDK that predates `"exports"` ignores
+the key and exports them all.
+
 ```bash
 python tests/test_telos.py
 ```
 
-The tests need no firmware: they check the store's layout against `telos.h` and run `tools/telos.py`
+The tests need no firmware and no elekloader: they check the store's layout against `telos.h` and run `tools/telos.py`
 against a fake unit. In digiemu's emulator (over its DIN MIDI) a fresh unit took three mods in 1.9
 emulated seconds on 1.43 and 1.44, and the next boot loaded them; digiemu's UI task stops after any
 MIDI input, so the emulator can't show the page after a transfer, nor RESTART.

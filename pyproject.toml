@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Part of TELOS, https://github.com/elekloader/telos (the elekloader OS).
+# The sender alone: `pip install git+https://github.com/elekloader/telos` gives the `telos` command (tools/telos.py).
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "telos"
+version = "0.4"
+description = "Send mods to TELOS's store on an Elektron unit over USB MIDI (the elekloader OS)"
+license = {text = "GPL-2.0-or-later"}
+requires-python = ">=3.8"
+# the MIDI ports: winmm through ctypes on Windows (nothing to install), mido + python-rtmidi elsewhere
+dependencies = [
+    "mido; sys_platform != 'win32'",
+    "python-rtmidi; sys_platform != 'win32'",
+]
+classifiers = [
+    "License :: OSI Approved :: GNU General Public License v2 or later (GPLv2+)",
+    "Programming Language :: Python :: 3",
+    "Topic :: Multimedia :: Sound/Audio :: MIDI",
+]
+
+[project.scripts]
+telos = "telos:main"
+
+[tool.setuptools]
+package-dir = {"" = "tools"}
+py-modules = ["telos"]

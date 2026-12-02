@@ -1,0 +1,104 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Part of TELOS, https://github.com/elekloader/telos (the elekloader OS).
+# The issue form for TELOS problems (docs/TELOS.md in elekloader, "Reporting a problem", links it).
+name: Report a TELOS problem
+description: Something went wrong with TELOS on your unit, or a mod didn't load from its store.
+title: "TELOS: "
+labels: [telos-report]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing TELOS. A few facts make a report something we can act on. If your unit doesn't start, get it back first: hold **FUNC** while powering on, press **TRIG 4** for OS UPGRADE (**TRIG 3** on the Octatrack), and send the stock `.syx` over DIN MIDI (on the Model:Cycles and Model:Samples, through the TRS-to-DIN cable they come with). More in [docs/TELOS.md](https://github.com/elekloader/elekloader/blob/main/docs/TELOS.md#back-to-stock).
+  - type: dropdown
+    id: device
+    attributes:
+      label: Device
+      options:
+        - Digitone mk1 / Digitone Keys
+        - Digitakt (mk1)
+        - Digitakt II
+        - Digitone II
+        - Model:Cycles
+        - Model:Samples
+        - Octatrack MKI
+        - Octatrack MKII
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: OS version
+      description: The stock OS your build started from, as Elektron names it.
+      placeholder: "1.44"
+    validations:
+      required: true
+  - type: input
+    id: telos
+    attributes:
+      label: TELOS version
+      description: The TELOS file you built with, and where it came from (a release, the builder, your own build).
+      placeholder: "0.4, telos-0.4-dn1-1.44.elemod from the 0.4 release"
+    validations:
+      required: true
+  - type: textarea
+    id: mods
+    attributes:
+      label: Mods installed
+      description: |
+        The mods in TELOS's store and their state on the MODS (TELOS) page (ON, OFF, E<n>...). The output of `telos unit list` (or `python tools/telos.py unit list`) is best; on the Octatrack, `/ELEKLOADER/MODS/status.txt`. Also list any mods you flashed in the build itself.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you saw, including any message or code on the screen.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps
+      description: What you did, in order, from the last time things worked.
+      placeholder: |
+        1. Sent two mods with `unit add`
+        2. Restarted
+        3. Loaded project 3
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected
+      description: What you thought would happen.
+    validations:
+      required: true
+  - type: dropdown
+    id: recovery
+    attributes:
+      label: Recovery needed?
+      description: How you got the unit back to working.
+      options:
+        - No, the unit kept working
+        - The crash guard's safe boot was enough
+        - I switched mods off or cleared the store
+        - I flashed the stock OS
+        - The unit is still not working
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: Optional. Photos of the screen, a project that shows it, the build's file name.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I built from an unmodified stock OS file from Elektron.
+          required: true
+        - label: I closed Elektron Transfer and Overbridge before sending mods (if the problem is with sending).
