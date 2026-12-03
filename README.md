@@ -16,7 +16,7 @@ firmware, and is meant for every device elekloader supports.
 | Digitakt mk1 (OS 1.53, 1.54) | 0.4 | runs in digiemu's emulator only; needs elekloader core 4.5 or newer; in [`digitakt/`](digitakt/mod.json) |
 | Digitakt II (OS 1.17) | 0.4 | runs in ElekLabs digikit's emulator; [digitakt2/README.md](digitakt2/README.md) |
 | Digitone II (OS 1.12) | 0.4 | runs in ElekLabs digikit's emulator; [digitone2/README.md](digitone2/README.md) |
-| Analog Four MKII (OS 1.56) | 0.3 | built against stock 1.56 only; the A4 Drive Loader under TELOS's name, in [`a4mk2/`](a4mk2/README.md) |
+| Analog Four MKII (OS 1.56) | 0.5 | coming in 0.5; runs in elkbench's emulator, and its Drive Loader 0.3 on a unit; needs elekloader core-a4mk2 0.12 or newer; the A4 Drive Loader under TELOS's name, in [`a4mk2/`](a4mk2/README.md) |
 | Analog Rytm MKII (OS 1.74) | 0.1 | built against stock 1.74 only; the Rytm Drive Loader under TELOS's name, in [`ar2/`](ar2/README.md) |
 | Model:Cycles, Model:Samples (OS 1.13) | 0.4 | runs in digiemu's emulator only; needs elekloader core-mc / core-ms 0.4 or newer; [models/README.md](models/README.md) |
 | Analog Rytm MKI, Analog Four MKI | | planned |
