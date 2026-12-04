@@ -47,7 +47,8 @@ restarted into, run, and switched off and on again from the unit.
    They load after the restart. `add` formats the store the first time and replaces a file of the
    same name; `--off` sends a mod switched off. `list`, `on NAME`, `off NAME`, `remove NAME`,
    `clear`, `info` and `format` do the rest, and `--port` picks a MIDI port by part of its name
-   (default `Digitone`). The files go as published: the unit links them against its own OS. The
+   (default `Digitone`), a unit's own port ("Elektron ...") before an emulator's or a virtual one
+   named like it. The files go as published: the unit links them against its own OS. The
    same commands with a card image in place of `unit` (an emulator's `plusdrive.img`) write the
    store into the image.
 
@@ -58,7 +59,9 @@ restarted into, run, and switched off and on again from the unit.
    where it is, so nothing is removed first, and a file must fit the unit's upload stage (`info`).
    The unit refuses `on` when the build would not load with it (status 12, with the refusal code,
    e.g. `E33 payloads 64`), `remove` for a file in the build or running (13), and `format` while
-   +Drive mods run (14). `clear` switches everything off, then removes what it can. No card image.
+   +Drive mods run (14). `clear` switches everything off, then removes what it can. `list` shows a
+   CRC only for a file that is on, as the unit gives `/mods/active`'s; an off file shows `crc -`.
+   No card image.
 
    **Analog Four MKII** (coming in 0.4): `telos unit --device analog-four-mk2 ...` (port `Analog Four`
    by default) drives the A4's Drive Loader 0.3 or newer the same way (elekloader's

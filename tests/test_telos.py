@@ -615,6 +615,8 @@ def test_the_a4_over_sysex():
         assert '2 of 256 mods' in out and 'free (largest run' in out and 'of 200 KB' in out, out
         assert 'ON  hello.elemod' in out, out
         assert _quiet(_a4, unit, 'off', name='hello.elemod')[0] == 0 and unit.active == ['solo.elemod']
+        r, out = _quiet(_a4, unit, 'list')                                   # an off file's CRC: '-', not 0
+        assert 'off hello.elemod' in out and 'crc -' in out and 'crc 00000000' not in out, out
         assert _quiet(_a4, unit, 'remove', name='hello.elemod')[0] == 0 and 'hello.elemod' not in unit.files
         assert _quiet(_a4, unit, 'restart')[0] == 0 and unit.running == {'solo.elemod'}
     assert telos.PORT[A4] == 'Analog Four'
@@ -765,6 +767,16 @@ def test_the_octatracks_card_folder():
         assert telos.main([card, 'clear']) == 0 and act() == ''
         assert telos.main([card, 'restart']) == 1
 
+
+
+def test_pick_port_takes_the_units_own():
+    """With an emulator's or virtual port named like the device, the unit's own ("Elektron ...", with
+    Windows's "2 - " before it or not) is taken; a virtual one only when no unit's is there."""
+    names = ['rytm-emu in', 'Analog Rytm MKII (loopMIDI)', '2 - Elektron Analog Rytm MKII', 'Elektron Digitone']
+    assert telos.pick_port(names, 'Rytm') == 2
+    assert telos.pick_port(['rytm-emu', 'Elektron Analog Rytm MKII'], 'Rytm') == 1
+    assert telos.pick_port(['rytm-emu'], 'Rytm') == 0
+    assert telos.pick_port(['Elektron Digitone'], 'Rytm') is None
 
 if __name__ == '__main__':
     import traceback
