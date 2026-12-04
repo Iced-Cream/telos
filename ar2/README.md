@@ -1,31 +1,40 @@
 # TELOS (Analog Rytm MKII)
 
-Mods kept on the Analog Rytm MKII itself, for OS 1.74 with elekloader's core-ar2 0.18 or newer. Version
-0.1, built and linted against stock 1.74 only: not yet run in an emulator or on a unit under this name
-(the Drive Loader it vendors passed elekloader's emulator gate).
+Mods kept on the Analog Rytm MKII itself, for OS 1.74 with elekloader's core-ar2 0.24 or newer. Version
+0.4, coming in TELOS 0.4. The Drive Loader it vendors (0.15) passed
+elkbench's emulator gate and ran on a unit; this folder's own build (`row.s` and `mod.json` around it)
+passed the emulator gate under TELOS's name.
 
 TELOS on the Rytm is elekloader's Drive Loader (`mods/drive-loader-ar2`, in
 [`vendor/drive-loader-ar2`](../vendor/drive-loader-ar2/README.md)) under TELOS's name. Only the
-SETTINGS row differs (`row.s`); the `/mods` route, the boot link and the MODS page are the loader's,
-unchanged.
+SETTINGS row differs (`row.s`), and `mod.json` passes TELOS's version to the loader
+(`DL_TELOS_VERSION`), which INFO reports. The `/mods` route, the library, the SysEx handler, the boot
+link, per-project state and the MODS page are the loader's, unchanged.
 
 ## Install
 
 Build your OS with TELOS in elekloader, as any mod: this folder (with `vendor/` beside it) and
-core-ar2 0.18 with your stock OS file, then flash it as any OS update. Back up your projects first;
+core-ar2 0.24 with your stock OS file, then flash it as any OS update. Back up your projects first;
 the stock OS file puts the unit back. **It is `drive-loader` to the linker.** The module's id is `drive-loader`
 (its title stays TELOS), so +Drive mods that require `drive-loader` load under TELOS with no change,
 and a build has TELOS or the Drive Loader, never both: same id, same claimed name (`data-route:mods`).
 
 ## Using it
 
-- **Sending mods.** The unit's Data root lists a `/mods` folder, the +Drive's own `/mods`. Upload
-  `.elemod` files there with Elektron Transfer, Elektroid or `elekloader mods`. No TELOS SysEx tool is
-  needed, and `tools/telos.py` does not drive the Rytm.
+- **Sending mods.** `tools/telos.py --device analog-rytm-mk2` and TELOS's web view send, list, switch
+  and remove mods over TELOS's SysEx, as on the other boxes; the Rytm maps it onto the +Drive's `/mods`
+  (an upload goes to the library with a pointer in `/mods/transfers`). The unit's Data root still lists
+  `/mods`, so Elektron Transfer, Elektroid and `elekloader mods` work too.
 - **On the unit.** SETTINGS > GLOBAL, then MODS (TELOS), the last row, with TELOS's gear. It opens the
-  Drive Loader's MODS page: a +Drive file browser and the build list (a `*` marks a mod with saved
-  data, and APPLY & RESTART reboots into a changed build, keeping the working project), as in
+  Drive Loader's MODS page: a +Drive file browser (MOVE moves a mod's pointer between folders) and the
+  build list with the other boxes' words (ON, +ON, -OFF, OFF, E<n>), a `*` for a mod with saved data,
+  and APPLY & RESTART, which reboots into a changed build keeping the working project; as in
   elekloader's `mods/drive-loader-ar2/PAGE.md`.
+- **Projects keep their mods.** Each project slot keeps its mod list and its own +Drive storage layout
+  (`/mods/.projects`). Loading a project whose mods or layout aren't the running ones asks LOAD
+  PROJECT MODS AND RESTART? in stock's confirm window: YES makes them live and restarts, NO keeps the
+  running mods and leaves the project's saved mod data alone (elekloader's
+  `mods/drive-loader-ar2/PROJECTS.md`).
 - **When.** At core-ar2's `ev_boot_drive`, with the +Drive mounted and the working project loaded,
   before audio and the UI start. The mods chosen in `/mods/active` are linked into the +Drive mods' area.
 - **Skipping.** Hold [NO] at power-on to skip the mods once. A start that didn't get 10 s in skips them
@@ -35,8 +44,9 @@ and a build has TELOS or the Drive Loader, never both: same id, same claimed nam
 
 | | Digitone mk1 | Analog Rytm MKII |
 |---|---|---|
-| Transfer | TELOS's SysEx (`tools/telos.py`) | the unit's Data router, `/mods` |
-| Store | 2 MB from sector 0x380000, 63 files | the +Drive's file system, `/mods` |
-| Page | one row per mod, APPLY & RESTART | the Drive Loader's browser and build list, APPLY & RESTART |
+| Transfer | TELOS's SysEx (`tools/telos.py`) | TELOS's SysEx on `/mods`, and the unit's Data router |
+| Store | 2 MB from sector 0x380000, 63 files | the +Drive's file system: the library `/mods/.lib`, folders of pointers |
+| Page | one row per mod, APPLY & RESTART | the Drive Loader's browser and build list, the same state words, APPLY & RESTART |
 | SETTINGS row | MODS (TELOS), gear | MODS (TELOS), the same gear |
-| Projects keep their mods | yes | not yet |
+| Projects keep their mods | yes | yes, and each project's own +Drive storage layout |
+| Skip at power-on | no | hold [NO] |
