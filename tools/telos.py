@@ -42,6 +42,7 @@ other copy. Every change here rewrites the files packed from sector +32 and both
 import argparse
 import json
 import os
+import re
 import struct
 import sys
 import time
@@ -336,6 +337,18 @@ def unpack7(data):
     return bytes(out)
 
 
+_UNIT_PORT = re.compile(r'^(\d+\s*-\s*)?elektron\b', re.I)
+
+
+def pick_port(names, want):
+    """The index of the port whose name has `want` in it, a unit's own first: its name starts "Elektron"
+    (Windows may put "2 - " before it), so an emulator's or a virtual port named like the device
+    (loopMIDI's "rytm-emu") is taken only when no unit's is there. None if none has it."""
+    hits = [k for k, n in enumerate(names) if want.lower() in n.lower()]
+    own = [k for k in hits if _UNIT_PORT.match(names[k].strip())]
+    return (own or hits or [None])[0]
+
+
 def open_port(name):
     """A unit's USB MIDI ports: winmm's own on Windows (python-rtmidi drops SysEx over 1 KB there),
     mido elsewhere."""
@@ -354,8 +367,9 @@ class MidoPort:
             ins, outs = mido.get_input_names(), mido.get_output_names()     # loads python-rtmidi
         except ImportError:
             raise ModError('telos unit needs mido and python-rtmidi: pip install mido python-rtmidi')
-        i = next((n for n in ins if name.lower() in n.lower()), None)
-        o = next((n for n in outs if name.lower() in n.lower()), None)
+        ki, ko = pick_port(ins, name), pick_port(outs, name)
+        i = None if ki is None else ins[ki]
+        o = None if ko is None else outs[ko]
         if not i or not o:
             raise ModError('no MIDI port named like %r (inputs: %s)' % (name, ', '.join(ins) or 'none'))
         self.i, self.o = mido.open_input(i), mido.open_output(o)
@@ -424,9 +438,7 @@ class WinmmPort:
             return out
         ins = names('midiInGetNumDevs', 'midiInGetDevCapsW', InCaps)
         outs = names('midiOutGetNumDevs', 'midiOutGetDevCapsW', OutCaps)
-        want = name.lower()
-        i = next((k for k, n in enumerate(ins) if want in n.lower()), None)
-        o = next((k for k, n in enumerate(outs) if want in n.lower()), None)
+        i, o = pick_port(ins, name), pick_port(outs, name)
         if i is None or o is None:
             raise OSError('no MIDI port named like %r (inputs: %s)' % (name, ', '.join(ins) or 'none'))
         self.pending, self.msgs = bytearray(), collections.deque()      # bufs: in the order winmm fills them

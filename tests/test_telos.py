@@ -768,6 +768,16 @@ def test_the_octatracks_card_folder():
         assert telos.main([card, 'restart']) == 1
 
 
+
+def test_pick_port_takes_the_units_own():
+    """With an emulator's or virtual port named like the device, the unit's own ("Elektron ...", with
+    Windows's "2 - " before it or not) is taken; a virtual one only when no unit's is there."""
+    names = ['rytm-emu in', 'Analog Rytm MKII (loopMIDI)', '2 - Elektron Analog Rytm MKII', 'Elektron Digitone']
+    assert telos.pick_port(names, 'Rytm') == 2
+    assert telos.pick_port(['rytm-emu', 'Elektron Analog Rytm MKII'], 'Rytm') == 1
+    assert telos.pick_port(['rytm-emu'], 'Rytm') == 0
+    assert telos.pick_port(['Elektron Digitone'], 'Rytm') is None
+
 if __name__ == '__main__':
     import traceback
     ok = failed = 0
