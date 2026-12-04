@@ -16,7 +16,7 @@ firmware, and is meant for every device elekloader supports.
 | Digitakt mk1 (OS 1.53, 1.54) | 0.4 | runs in digiemu's emulator only; needs elekloader core 4.5 or newer; in [`digitakt/`](digitakt/mod.json) |
 | Digitakt II (OS 1.17) | 0.4 | runs in ElekLabs digikit's emulator; [digitakt2/README.md](digitakt2/README.md) |
 | Digitone II (OS 1.12) | 0.4 | runs in ElekLabs digikit's emulator; [digitone2/README.md](digitone2/README.md) |
-| Analog Four MKII (OS 1.56) | 0.3 | built against stock 1.56 only; the A4 Drive Loader under TELOS's name, in [`a4mk2/`](a4mk2/README.md) |
+| Analog Four MKII (OS 1.56) | 0.4 | coming in 0.4; runs in elkbench's emulator, and its Drive Loader 0.3 on a unit; needs elekloader core-a4mk2 0.12 or newer; the A4 Drive Loader under TELOS's name, in [`a4mk2/`](a4mk2/README.md) |
 | Analog Rytm MKII (OS 1.74) | 0.4 | coming in 0.4; runs in elkbench's emulator, and its Drive Loader 0.15 on a unit; needs elekloader core-ar2 0.24 or newer; the Rytm Drive Loader under TELOS's name, in [`ar2/`](ar2/README.md) |
 | Model:Cycles, Model:Samples (OS 1.13) | 0.4 | runs in digiemu's emulator only; needs elekloader core-mc / core-ms 0.4 or newer; [models/README.md](models/README.md) |
 | Analog Rytm MKI, Analog Four MKI | | planned |
@@ -60,7 +60,7 @@ restarted into, run, and switched off and on again from the unit.
    e.g. `E33 payloads 64`), `remove` for a file in the build or running (13), and `format` while
    +Drive mods run (14). `clear` switches everything off, then removes what it can. No card image.
 
-   **Analog Four MKII** (coming in 0.5): `telos unit --device analog-four-mk2 ...` (port `Analog Four`
+   **Analog Four MKII** (coming in 0.4): `telos unit --device analog-four-mk2 ...` (port `Analog Four`
    by default) drives the A4's Drive Loader 0.3 or newer the same way (elekloader's
    `mods/drive-loader-a4mk2/TELOS.md`), over the loader's own store on the +Drive: `info` gives that
    store's free space and largest free run, and a file must fit the largest run. A re-sent file is
