@@ -615,6 +615,8 @@ def test_the_a4_over_sysex():
         assert '2 of 256 mods' in out and 'free (largest run' in out and 'of 200 KB' in out, out
         assert 'ON  hello.elemod' in out, out
         assert _quiet(_a4, unit, 'off', name='hello.elemod')[0] == 0 and unit.active == ['solo.elemod']
+        r, out = _quiet(_a4, unit, 'list')                                   # an off file's CRC: '-', not 0
+        assert 'off hello.elemod' in out and 'crc -' in out and 'crc 00000000' not in out, out
         assert _quiet(_a4, unit, 'remove', name='hello.elemod')[0] == 0 and 'hello.elemod' not in unit.files
         assert _quiet(_a4, unit, 'restart')[0] == 0 and unit.running == {'solo.elemod'}
     assert telos.PORT[A4] == 'Analog Four'

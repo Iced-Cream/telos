@@ -766,8 +766,10 @@ def _drive_run(u, inf, args):
             for e in u.read():
                 st = STATE.get(e['state'], '?') + (' E%d %s' % (e['code'], REFUSAL.get(e['code'], '?'))
                                                    if e['code'] else '')
-                print('  %-3s %-31s %-14s %7d bytes  crc %08x  %s' % (
-                    'ON' if e['on'] else 'off', e['name'], e['title'], e['size'], e['crc'], st))
+                # an off file's CRC is 0: the loader gives /mods/active's, and the file isn't in it
+                print('  %-3s %-31s %-14s %7d bytes  crc %-8s  %s' % (
+                    'ON' if e['on'] else 'off', e['name'], e['title'], e['size'],
+                    '%08x' % e['crc'] if e['on'] else '-', st))
                 if e['code'] in HINT:
                     print('      E%d: %s' % (e['code'], HINT[e['code']]))
         return 0

@@ -58,7 +58,9 @@ restarted into, run, and switched off and on again from the unit.
    where it is, so nothing is removed first, and a file must fit the unit's upload stage (`info`).
    The unit refuses `on` when the build would not load with it (status 12, with the refusal code,
    e.g. `E33 payloads 64`), `remove` for a file in the build or running (13), and `format` while
-   +Drive mods run (14). `clear` switches everything off, then removes what it can. No card image.
+   +Drive mods run (14). `clear` switches everything off, then removes what it can. `list` shows a
+   CRC only for a file that is on, as the unit gives `/mods/active`'s; an off file shows `crc -`.
+   No card image.
 
    **Analog Four MKII** (coming in 0.5): `telos unit --device analog-four-mk2 ...` (port `Analog Four`
    by default) drives the A4's Drive Loader 0.3 or newer the same way (elekloader's
